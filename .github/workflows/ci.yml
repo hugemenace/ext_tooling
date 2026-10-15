@@ -75,6 +75,7 @@ jobs:
         run: |
           tooling=$([ -f tooling/check.py ] && echo tooling || echo .)
           extension=$([ -f blender_manifest.toml ] && echo true || echo false)
+          blender=$(python "$tooling/install_blender.py" --needed)
 
           if [ -n "$VERSION" ]; then
             publish=prerelease
@@ -96,7 +97,7 @@ jobs:
             echo "publish=$publish"
             echo "matrix=$matrix"
             echo "extension=$extension"
-            echo "blender=$([ "$extension" = true ] || [ "$tooling" = . ] && echo true || echo false)"
+            echo "blender=$blender"
           } >> "$GITHUB_OUTPUT"
 
   build:

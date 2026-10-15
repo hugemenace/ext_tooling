@@ -21,9 +21,9 @@ from pathlib import Path
 from lib.versions import Version
 from http.client import HTTPResponse
 from lib.native import host_platform
-from lib.project import ProjectError
 from lib.blender import LATEST, MINIMUM
 from concurrent.futures import ThreadPoolExecutor
+from lib.project import ProjectError, load_project
 from lib.exit_codes import SUCCESS, FAILURE, USAGE_ERROR
 
 
@@ -100,13 +100,25 @@ def _parse_arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Install the Linux builds of the minimum and latest Blender, and print their variables.",
     )
-    parser.add_argument("--into", required=True, help="The folder to install into. Builds already there are reused.")
+    action = parser.add_mutually_exclusive_group(required=True)
+    action.add_argument("--into", help="The folder to install into. Builds already there are reused.")
+    action.add_argument("--needed", action="store_true", help="Print whether this repository's checks need Blender.")
 
     return parser.parse_args()
 
 
 def main() -> int:
     arguments = _parse_arguments()
+
+    if arguments.needed:
+        try:
+            print(str(load_project().needs_blender).lower())
+        except ProjectError as error:
+            print(f"install_blender: {error}", file=sys.stderr)
+
+            return USAGE_ERROR
+
+        return SUCCESS
 
     try:
         supported = host_platform().name == PLATFORM

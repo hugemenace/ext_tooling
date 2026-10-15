@@ -44,6 +44,7 @@ The repositories that use it are [ext_relay](https://github.com/hugemenace/ext_r
    | `platforms` | The Blender platforms to build for, such as `linux-x64` and `windows-x64`. Leave it out for an extension with no native module |
    | `include` | Patterns for the tracked files that go in the extension zip. They must cover `blender_manifest.toml` and `__init__.py` |
    | `pre_build` | A Python script to run before each native build |
+   | `blender_tests` | `true` when the tests run Blender, so CI installs it. Extensions and this repository always get it |
    | `name`, `tagline` | Only for a repository without a `blender_manifest.toml`. An extension takes them from its manifest |
 
 3. Run `python tooling/sync.py` to copy in the shared configs and the CI workflow, then `python tooling/bootstrap.py --hook` to set up `.venv`.

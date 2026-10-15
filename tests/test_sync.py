@@ -79,6 +79,24 @@ def test_project_without_manifest_reads_ext_toml(tmp_path: Path) -> None:
     assert load_project(tmp_path).name == "Common"
 
 
+def test_only_extensions_the_tooling_and_opted_in_projects_need_blender(tmp_path: Path) -> None:
+    shared = 'name = "Common"\ntagline = "Shared code"\nyear = 2025\n'
+
+    assert load_project(make_project(tmp_path / "extension")).needs_blender
+    assert load_project(TOOLING_DIRECTORY).needs_blender
+    assert not load_project(make_project(tmp_path / "shared", config=shared, manifest=None)).needs_blender
+    assert load_project(
+        make_project(tmp_path / "tested", config=shared + "blender_tests = true\n", manifest=None)
+    ).needs_blender
+
+
+def test_blender_tests_must_be_a_boolean(tmp_path: Path) -> None:
+    make_project(tmp_path, config='year = 2026\nblender_tests = "yes"\n')
+
+    with pytest.raises(ProjectError, match="'blender_tests' must be a bool"):
+        load_project(tmp_path)
+
+
 def test_root_is_found_from_a_subdirectory(tmp_path: Path) -> None:
     make_project(tmp_path)
     nested = tmp_path / "modules" / "core"

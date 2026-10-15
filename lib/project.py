@@ -42,10 +42,16 @@ class Project:
     platforms: tuple[str, ...] = ()
     include: tuple[str, ...] = ()
     pre_build: str | None = None
+    blender_tests: bool = False
 
     @property
     def is_tooling(self) -> bool:
         return self.root == self.tooling
+
+    # Extensions and the tooling run Blender in their checks. Any other repository opts in with blender_tests.
+    @property
+    def needs_blender(self) -> bool:
+        return self.extension_id is not None or self.is_tooling or self.blender_tests
 
     @property
     def tooling_path(self) -> str:
@@ -86,6 +92,7 @@ def load_project(start: Path | None = None) -> Project:
         platforms=_string_tuple(config, "platforms"),
         include=_string_tuple(config, "include"),
         pre_build=_optional(config, "pre_build", str, None),
+        blender_tests=_optional(config, "blender_tests", bool, False),
     )
 
 
