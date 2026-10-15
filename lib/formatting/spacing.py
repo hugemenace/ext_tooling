@@ -17,7 +17,7 @@ from enum import Enum
 from typing import Iterator
 from dataclasses import dataclass
 
-from .shared import Problem, StepResult, unchanged
+from .shared import FIRST_LINE, NESTED_BLANK_LINES, TOP_LEVEL_BLANK_LINES, Problem, StepResult, unchanged
 
 
 DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
@@ -55,9 +55,9 @@ def format_spacing(source: str) -> StepResult:
         tree = ast.parse(source)
         layout = _layout(source)
     except (SyntaxError, tokenize.TokenError) as error:
-        line = error.lineno if isinstance(error, SyntaxError) else 1
+        line = error.lineno if isinstance(error, SyntaxError) else FIRST_LINE
 
-        return unchanged(source, Problem(line or 1, f"Can't parse: {error}"))
+        return unchanged(source, Problem(line or FIRST_LINE, f"Can't parse: {error}"))
 
     rules: dict[int, _Rule] = {}
 
@@ -156,24 +156,24 @@ def _rule(previous: ast.stmt, statement: ast.stmt, scope: Scope) -> _Rule:
     either_is_definition = isinstance(previous, DEFINITIONS) or isinstance(statement, DEFINITIONS)
 
     if scope is not Scope.BLOCK and _is_one_line_definition(previous) and _is_one_line_definition(statement):
-        return _at_most(1)
+        return _at_most(NESTED_BLANK_LINES)
 
     if scope is Scope.MODULE:
         if either_is_definition or (_is_import_like(previous) and not _is_import_like(statement)):
-            return _exactly(2)
+            return _exactly(TOP_LEVEL_BLANK_LINES)
 
-        return _at_most(1)
+        return _at_most(NESTED_BLANK_LINES)
 
     if scope is Scope.CLASS:
-        return _exactly(1) if either_is_definition else _at_most(1)
+        return _exactly(NESTED_BLANK_LINES) if either_is_definition else _at_most(NESTED_BLANK_LINES)
 
     if isinstance(statement, ast.Return):
-        return _exactly(1)
+        return _exactly(NESTED_BLANK_LINES)
 
     if isinstance(statement, (ast.Continue, ast.Break)):
         return _exactly(0)
 
-    return _at_most(1)
+    return _at_most(NESTED_BLANK_LINES)
 
 
 def _is_import_like(statement: ast.stmt) -> bool:
@@ -205,13 +205,14 @@ def _rebuild(layout: _Layout, rules: dict[int, _Rule]) -> str:
     output: list[str] = []
     blanks = 0
 
-    for number, line in enumerate(layout.lines, start=1):
+    for number, line in enumerate(layout.lines, start=FIRST_LINE):
         if _is_blank(layout, number):
             blanks += 1
             continue
 
         if blanks or number in rules:
-            default = _at_most(2 if line[:1] not in (" ", "\t") else 1)
+            indented = line.startswith((" ", "\t"))
+            default = _at_most(NESTED_BLANK_LINES if indented else TOP_LEVEL_BLANK_LINES)
             output.extend(["\n"] * rules.get(number, default).apply(blanks))
             blanks = 0
 

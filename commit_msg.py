@@ -13,17 +13,18 @@ import sys
 
 from pathlib import Path
 from lib.commits import message_problem
+from lib.exit_codes import SUCCESS, FAILURE
 
 
 def main() -> int:
     problem = message_problem(Path(sys.argv[1]).read_text(encoding="utf-8"))
 
     if problem is None:
-        return 0
+        return SUCCESS
 
     print(f"commit-msg: {problem}", file=sys.stderr)
 
-    return 1
+    return FAILURE
 
 
 if __name__ == "__main__":

@@ -11,15 +11,20 @@
 
 import os
 import sys
+import stat
 import argparse
 import subprocess
 
 from pathlib import Path
 from lib.stubs import patch_stubs
+from lib.exit_codes import SUCCESS, FAILURE, USAGE_ERROR
 from lib.project import Project, ProjectError, load_project
 
 
 MINIMUM_PYTHON = (3, 12)
+
+# Executable by everyone and writable only by the owner, the usual mode for a script.
+HOOK_MODE = stat.S_IRWXU | stat.S_IRGRP | stat.S_IXGRP | stat.S_IROTH | stat.S_IXOTH
 
 
 def run(command: list[str], cwd: Path) -> None:
@@ -51,7 +56,7 @@ def install_hook(project: Project) -> Path:
     python = project.venv_executable("python").relative_to(project.root).as_posix()
     hook.parent.mkdir(parents=True, exist_ok=True)
     hook.write_text(f'#!/bin/sh\nexec {python} "{project.tooling_path}/commit_msg.py" "$1"\n', encoding="utf-8")
-    os.chmod(hook, 0o755)
+    os.chmod(hook, HOOK_MODE)
 
     return hook
 
@@ -89,7 +94,7 @@ def main() -> int:
     except ProjectError as error:
         print(f"bootstrap: {error}", file=sys.stderr)
 
-        return 2
+        return USAGE_ERROR
 
     version = python_version(arguments.python)
 
@@ -97,21 +102,21 @@ def main() -> int:
         required = ".".join(str(part) for part in MINIMUM_PYTHON)
         print(f"bootstrap: Python {required} or newer is needed, {arguments.python} is {version[0]}.{version[1]}")
 
-        return 2
+        return USAGE_ERROR
 
     try:
         bootstrap(project, arguments.python, arguments.recreate)
     except subprocess.CalledProcessError as error:
         print(f"bootstrap: command failed with exit code {error.returncode}", file=sys.stderr)
 
-        return 1
+        return FAILURE
 
     if arguments.hook:
         print(f"Installed {install_hook(project)}")
 
     print(f"Ready: {project.root / '.venv'} is set up.")
 
-    return 0
+    return SUCCESS
 
 
 if __name__ == "__main__":

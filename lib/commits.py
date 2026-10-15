@@ -15,10 +15,12 @@ import subprocess
 from pathlib import Path
 from dataclasses import dataclass
 
+from .versions import parse_version
+
 
 TYPES = ("feat", "fix", "perf", "refactor", "chore", "test", "docs", "ci", "build", "style")
 SUBJECT = re.compile(r"^(?P<type>[a-z]+)(?:\((?P<scope>[a-z0-9_./-]+)\))?(?P<breaking>!)?: (?P<subject>\S.*)$")
-STABLE_TAG = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
+STABLE_TAG = re.compile(r"^v\d+\.\d+\.\d+$")
 GIT_GENERATED = ("Merge ", 'Revert "', "fixup! ", "squash! ", "amend! ")
 
 
@@ -73,7 +75,7 @@ def latest_stable_tag(root: Path) -> str | None:
     if not stable:
         return None
 
-    return max(stable, key=lambda tag: tuple(int(part) for part in tag[1:].split(".")))
+    return max(stable, key=parse_version)
 
 
 def subjects_since(root: Path, tag: str | None) -> list[str]:

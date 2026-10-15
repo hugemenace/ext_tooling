@@ -21,18 +21,16 @@ EMPTY = "Maintenance release."
 
 
 def section(version: Version, date: datetime.date, commits: list[Commit]) -> str:
-    lines = [f"## {version} — {date.isoformat()}"]
+    heading = f"## {version} — {date.isoformat()}"
+    body: list[str] = []
 
     for title, commit_type in SECTIONS:
         entries = [commit.changelog_line for commit in commits if _belongs(commit, commit_type)]
 
         if entries:
-            lines.extend(["", f"### {title}", "", *(f"- {entry}" for entry in entries)])
+            body.extend(["", f"### {title}", "", *(f"- {entry}" for entry in entries)])
 
-    if len(lines) == 1:
-        lines.extend(["", EMPTY])
-
-    return "\n".join(lines) + "\n"
+    return "\n".join([heading, *(body or ["", EMPTY])]) + "\n"
 
 
 def with_section(changelog: str, new_section: str) -> str:

@@ -16,7 +16,7 @@ import tokenize
 from collections import Counter
 from dataclasses import dataclass
 
-from .shared import INDENT, LINE_LIMIT, Problem, StepResult, unchanged
+from .shared import INDENT, FIRST_LINE, LINE_LIMIT, Problem, StepResult, unchanged
 
 
 FUTURE, PLAIN, ABSOLUTE, RELATIVE = range(4)
@@ -51,7 +51,7 @@ def format_imports(source: str) -> StepResult:
     try:
         tree = ast.parse(source)
     except SyntaxError as error:
-        return unchanged(source, Problem(error.lineno or 1, f"Can't parse: {error.msg}"))
+        return unchanged(source, Problem(error.lineno or FIRST_LINE, f"Can't parse: {error.msg}"))
 
     run = _leading_imports(tree)
 

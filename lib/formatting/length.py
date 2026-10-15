@@ -9,13 +9,13 @@
 # ~~~
 
 
-from .shared import LINE_LIMIT, Problem, StepResult
+from .shared import FIRST_LINE, LINE_LIMIT, Problem, StepResult
 
 
 def check_length(source: str) -> StepResult:
     problems = tuple(
         Problem(number, f"{len(line)} columns, over the {LINE_LIMIT} limit")
-        for number, line in enumerate(source.splitlines(), start=1)
+        for number, line in enumerate(source.splitlines(), start=FIRST_LINE)
         if len(line) > LINE_LIMIT
     )
 

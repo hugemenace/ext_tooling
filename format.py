@@ -25,6 +25,7 @@ from lib.formatting.quotes import format_quotes
 from concurrent.futures import ThreadPoolExecutor
 from lib.formatting.imports import format_imports
 from lib.formatting.spacing import format_spacing
+from lib.exit_codes import SUCCESS, FAILURE, USAGE_ERROR
 from lib.project import Project, ProjectError, load_project
 from lib.formatting.headers import COMMENT_PREFIXES, Banner, format_header
 
@@ -145,7 +146,7 @@ def main() -> int:
     if unknown:
         print(f"format: unknown steps: {', '.join(unknown)}", file=sys.stderr)
 
-        return 2
+        return USAGE_ERROR
 
     try:
         project = load_project()
@@ -153,7 +154,7 @@ def main() -> int:
     except ProjectError as error:
         print(f"format: {error}", file=sys.stderr)
 
-        return 2
+        return USAGE_ERROR
 
     files = candidate_files(project.root, [path.resolve() for path in arguments.paths])
 
@@ -190,9 +191,9 @@ def main() -> int:
     print(f"{len(files)} files checked, {len(changed)} {verb}, {problem_count} problems", file=sys.stderr)
 
     if problem_count or (changed and (arguments.check or arguments.diff)):
-        return 1
+        return FAILURE
 
-    return 0
+    return SUCCESS
 
 
 if __name__ == "__main__":

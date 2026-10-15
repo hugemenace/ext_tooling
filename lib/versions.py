@@ -14,11 +14,13 @@ import re
 from dataclasses import dataclass
 
 
-VERSION = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
-MANIFEST_VERSION = re.compile(r'^(version\s*=\s*)"([^"]*)"', re.MULTILINE)
-METADATA_VERSION = re.compile(r'(^METADATA\b.*?"version":\s*)\(([^)]*)\)', re.MULTILINE | re.DOTALL)
+VERSION = re.compile(r"^(?P<major>\d+)\.(?P<minor>\d+)\.(?P<patch>\d+)$")
+MANIFEST_VERSION = re.compile(r'^(?P<prefix>version\s*=\s*)"(?P<version>[^"]*)"', re.MULTILINE)
+METADATA_VERSION = re.compile(
+    r'(?P<prefix>^METADATA\b.*?"version":\s*)\((?P<version>[^)]*)\)', re.MULTILINE | re.DOTALL
+)
 CARGO_PACKAGE = re.compile(r"^\[package\]\n(?:[^\[\n].*\n?|\n)*", re.MULTILINE)
-CARGO_NAME = re.compile(r'^name\s*=\s*"([^"]+)"', re.MULTILINE)
+CARGO_NAME = re.compile(r'^name\s*=\s*"(?P<name>[^"]+)"', re.MULTILINE)
 
 
 class VersionError(Exception):
@@ -50,7 +52,7 @@ def parse_version(text: str) -> Version:
     if match is None:
         raise VersionError(f"'{text}' isn't a version like 1.2.3")
 
-    return Version(*(int(part) for part in match.groups()))
+    return Version(int(match["major"]), int(match["minor"]), int(match["patch"]))
 
 
 def manifest_version(text: str) -> Version:
@@ -72,28 +74,28 @@ def cargo_lock_version(text: str, name: str) -> Version:
 
 
 def stamp_manifest(text: str, version: Version) -> str:
-    return _substitute(MANIFEST_VERSION, text, rf'\g<1>"{version}"', "blender_manifest.toml has no version")
+    return _substitute(MANIFEST_VERSION, text, rf'\g<prefix>"{version}"', "blender_manifest.toml has no version")
 
 
 def stamp_metadata(text: str, version: Version) -> str:
-    replacement = rf"\g<1>({version.major}, {version.minor}, {version.patch})"
+    replacement = rf"\g<prefix>({version.major}, {version.minor}, {version.patch})"
 
     return _substitute(METADATA_VERSION, text, replacement, "__init__.py has no METADATA version")
 
 
 def stamp_cargo(text: str, version: Version) -> str:
     match = _cargo_package(text)
-    package = _substitute(MANIFEST_VERSION, match.group(0), rf'\g<1>"{version}"', "[package] has no version")
+    package = _substitute(MANIFEST_VERSION, match.group(0), rf'\g<prefix>"{version}"', "[package] has no version")
 
     return text[:match.start()] + package + text[match.end():]
 
 
 def cargo_package_name(text: str) -> str:
-    return _read(CARGO_NAME, _cargo_package(text).group(0), "Cargo.toml's [package] table has no name", group=1)
+    return _read(CARGO_NAME, _cargo_package(text).group(0), "Cargo.toml's [package] table has no name", "name")
 
 
 def stamp_cargo_lock(text: str, name: str, version: Version) -> str:
-    return _substitute(_cargo_lock_entry(name), text, rf'\g<1>"{version}"', f"Cargo.lock has no entry for {name}")
+    return _substitute(_cargo_lock_entry(name), text, rf'\g<prefix>"{version}"', f"Cargo.lock has no entry for {name}")
 
 
 def _cargo_package(text: str) -> re.Match[str]:
@@ -106,10 +108,12 @@ def _cargo_package(text: str) -> re.Match[str]:
 
 
 def _cargo_lock_entry(name: str) -> re.Pattern[str]:
-    return re.compile(rf'(^\[\[package\]\]\nname = "{re.escape(name)}"\nversion = )"([^"]*)"', re.MULTILINE)
+    prefix = rf'(?P<prefix>^\[\[package\]\]\nname = "{re.escape(name)}"\nversion = )'
+
+    return re.compile(prefix + r'"(?P<version>[^"]*)"', re.MULTILINE)
 
 
-def _read(pattern: re.Pattern[str], text: str, missing: str, group: int = 2) -> str:
+def _read(pattern: re.Pattern[str], text: str, missing: str, group: str = "version") -> str:
     match = pattern.search(text)
 
     if match is None:

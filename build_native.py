@@ -17,6 +17,7 @@ import tempfile
 import subprocess
 
 from pathlib import Path
+from lib.exit_codes import SUCCESS, FAILURE
 from lib.project import Project, ProjectError, load_project
 from lib.native import Platform, binary_member, host_platform, native_crates, platform_named
 
@@ -86,7 +87,7 @@ def main() -> int:
         if not crates:
             print("build_native: no crates listed in ext.toml", file=sys.stderr)
 
-            return 0
+            return SUCCESS
 
         run_pre_build(project)
 
@@ -95,9 +96,9 @@ def main() -> int:
     except (ProjectError, BuildError) as error:
         print(f"build_native: {error}", file=sys.stderr)
 
-        return 1
+        return FAILURE
 
-    return 0
+    return SUCCESS
 
 
 if __name__ == "__main__":

@@ -67,8 +67,8 @@ def packaged_init(init: str, version: Version, commit_hash: str, rev: int | None
 
 
 def _stamp_metadata_value(init: str, key: str, value: str) -> str:
-    pattern = re.compile(rf'(^METADATA\b.*?"{key}":\s*)[^,\n}}]+', re.MULTILINE | re.DOTALL)
-    result, count = pattern.subn(lambda match: match.group(1) + value, init, count=1)
+    pattern = re.compile(rf'(?P<prefix>^METADATA\b.*?"{key}":\s*)[^,\n}}]+', re.MULTILINE | re.DOTALL)
+    result, count = pattern.subn(lambda match: match.group("prefix") + value, init, count=1)
 
     if count == 0:
         raise VersionError(f'METADATA in __init__.py has no "{key}"')
@@ -78,6 +78,6 @@ def _stamp_metadata_value(init: str, key: str, value: str) -> str:
 
 def _matches(path: str, pattern: str) -> bool:
     if pattern.endswith("/**"):
-        return path.startswith(pattern[:-2])
+        return path.startswith(pattern.removesuffix("**"))
 
     return fnmatch.fnmatchcase(path, pattern)

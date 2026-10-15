@@ -16,6 +16,7 @@ import subprocess
 
 from pathlib import Path
 from dataclasses import dataclass
+from lib.exit_codes import SUCCESS, FAILURE, USAGE_ERROR
 from lib.changelog import bump_for, section, with_section
 from lib.project import Project, ProjectError, load_project, submodule_paths
 from lib.commits import Commit, parse_subject, subjects_since, latest_stable_tag
@@ -215,7 +216,7 @@ def main() -> int:
     except (ProjectError, ReleaseError, VersionError) as error:
         print(f"release: {error}", file=sys.stderr)
 
-        return 2
+        return USAGE_ERROR
 
     print(f"Releasing {plan.version} (previous: {plan.previous_tag or 'none'})\n")
     print(plan.section)
@@ -227,7 +228,7 @@ def main() -> int:
         for edit in plan.edits:
             print(f"Would update {edit.path.relative_to(project.root).as_posix()}")
 
-        return 0
+        return SUCCESS
 
     apply(plan)
 
@@ -235,12 +236,12 @@ def main() -> int:
         undo(plan)
         print("Undone; nothing was committed.")
 
-        return 1
+        return FAILURE
 
     commit_and_tag(project, plan, arguments.push)
     print(f"Committed and tagged v{plan.version}{' and pushed' if arguments.push else ''}.")
 
-    return 0
+    return SUCCESS
 
 
 if __name__ == "__main__":

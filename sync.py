@@ -15,6 +15,7 @@ import argparse
 
 from pathlib import Path
 from dataclasses import dataclass
+from lib.exit_codes import SUCCESS, FAILURE, USAGE_ERROR
 from lib.project import Project, ProjectError, load_project
 
 
@@ -51,7 +52,7 @@ def with_release_profile(cargo: str, profile: str) -> str:
         return cargo.rstrip("\n") + "\n\n" + profile
 
     block = match.group(0)
-    trailing = block[len(block.rstrip("\n")) + 1:]
+    trailing = block[len(block.rstrip("\n")):].removeprefix("\n")
 
     return cargo[:match.start()] + profile + trailing + cargo[match.end():]
 
@@ -133,7 +134,7 @@ def main() -> int:
     except ProjectError as error:
         print(f"sync: {error}", file=sys.stderr)
 
-        return 2
+        return USAGE_ERROR
 
     for target in stale:
         relative = target.path.relative_to(project.root).as_posix()
@@ -147,9 +148,9 @@ def main() -> int:
     if arguments.check and stale:
         print(f"Run `python {project.tooling_path}/sync.py` to update them.")
 
-        return 1
+        return FAILURE
 
-    return 0
+    return SUCCESS
 
 
 if __name__ == "__main__":

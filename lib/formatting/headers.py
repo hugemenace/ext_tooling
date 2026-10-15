@@ -13,11 +13,11 @@ import re
 
 from dataclasses import dataclass
 
-from .shared import Problem, StepResult
+from .shared import FIRST_LINE, TOP_LEVEL_BLANK_LINES, Problem, StepResult
 
 
 HOLDERS = "Tristan S. & Ian J. (Huge Menace)"
-COPYRIGHT = re.compile(r"Copyright \(C\) (\d{4}) ")
+COPYRIGHT = re.compile(r"Copyright \(C\) (?P<year>\d{4}) ")
 COMMENT_PREFIXES = {".py": "#", ".sh": "#", ".rs": "//", ".js": "//"}
 
 # rustfmt allows at most one blank line in a row, so Rust files can't
@@ -51,9 +51,9 @@ def format_header(source: str, suffix: str, banner: Banner, current_year: int) -
         match = COPYRIGHT.search("".join(lines[:end + 1]))
 
         if match is None:
-            problems.append(Problem(1, "The banner has no copyright year, so it was given this year"))
+            problems.append(Problem(FIRST_LINE, "The banner has no copyright year, so it was given this year"))
         else:
-            year = int(match.group(1))
+            year = int(match.group("year"))
 
         lines = lines[end + 1:]
 
@@ -61,7 +61,7 @@ def format_header(source: str, suffix: str, banner: Banner, current_year: int) -
         lines.pop(0)
 
     header = "\n".join(banner.lines(prefix, year)) + "\n"
-    separator = "\n" * BLANK_LINES_AFTER.get(suffix, 2) if lines else ""
+    separator = "\n" * BLANK_LINES_AFTER.get(suffix, TOP_LEVEL_BLANK_LINES) if lines else ""
 
     return StepResult(shebang + header + separator + "".join(lines), tuple(problems))
 

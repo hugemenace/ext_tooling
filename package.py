@@ -11,13 +11,15 @@
 
 import os
 import sys
-import time
+import stat
 import zipfile
+import datetime
 import argparse
 import subprocess
 
 from pathlib import Path
 from dataclasses import dataclass
+from lib.exit_codes import SUCCESS, FAILURE, USAGE_ERROR
 from lib.project import Project, ProjectError, load_project
 from lib.versions import Version, VersionError, parse_version, manifest_version
 from lib.packaging import zip_name, is_included, packaged_init, packaged_manifest
@@ -26,6 +28,17 @@ from lib.native import Platform, native_crates, platform_named, project_platform
 
 MANIFEST = "blender_manifest.toml"
 INIT = "__init__.py"
+
+# The zip format can't store a timestamp before 1980, so earlier commit times are clamped to it.
+ZIP_EPOCH = datetime.datetime(1980, 1, 1, tzinfo=datetime.timezone.utc)
+
+# zlib's highest level gives the smallest zips, and the output is still the same for the same input.
+COMPRESSION_LEVEL = 9
+
+# Read-write for the owner and read-only for everyone else, stored where Unix zip tools keep permissions:
+# the upper 16 bits of each entry's external attributes.
+FILE_MODE = stat.S_IRUSR | stat.S_IWUSR | stat.S_IRGRP | stat.S_IROTH
+UNIX_MODE_SHIFT = 16
 
 
 class PackageError(Exception):
@@ -60,11 +73,11 @@ def package(project: Project, platforms: list[Platform], build: Build, output: P
     path.parent.mkdir(parents=True, exist_ok=True)
     path.unlink(missing_ok=True)
 
-    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED, compresslevel=COMPRESSION_LEVEL) as archive:
         for name in sorted(contents):
             info = zipfile.ZipInfo(name, build.date_time)
             info.compress_type = zipfile.ZIP_DEFLATED
-            info.external_attr = 0o644 << 16
+            info.external_attr = FILE_MODE << UNIX_MODE_SHIFT
             archive.writestr(info, contents[name])
 
     return path
@@ -84,8 +97,9 @@ def validate(path: Path, blender: str) -> None:
 
 
 def current_build(project: Project, version: str | None, rev: int | None) -> Build:
-    commit_time = int(_git(project.root, "log", "-1", "--format=%ct").strip())
-    date_time = time.gmtime(max(commit_time, 315532800))[:6]
+    timestamp = int(_git(project.root, "log", "-1", "--format=%ct").strip())
+    committed = max(datetime.datetime.fromtimestamp(timestamp, datetime.timezone.utc), ZIP_EPOCH)
+    date_time = (committed.year, committed.month, committed.day, committed.hour, committed.minute, committed.second)
     source_version = parse_version(version) if version else manifest_version(_read(project.root / MANIFEST))
 
     return Build(source_version, rev, _git(project.root, "rev-parse", "HEAD").strip(), date_time)
@@ -133,14 +147,14 @@ def main() -> int:
     if (arguments.version is None) != (arguments.rev is None):
         print("package: a prerelease needs both --version and --rev", file=sys.stderr)
 
-        return 2
+        return USAGE_ERROR
 
     blender = os.environ.get("BLENDER_MIN")
 
     if not arguments.no_validate and not blender:
         print("package: set BLENDER_MIN to Blender 4.5.0 to validate the zips, or pass --no-validate", file=sys.stderr)
 
-        return 2
+        return USAGE_ERROR
 
     try:
         project = load_project()
@@ -163,9 +177,9 @@ def main() -> int:
     except (ProjectError, PackageError, VersionError) as error:
         print(f"package: {error}", file=sys.stderr)
 
-        return 1
+        return FAILURE
 
-    return 0
+    return SUCCESS
 
 
 if __name__ == "__main__":
