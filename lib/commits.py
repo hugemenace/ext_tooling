@@ -69,6 +69,11 @@ def message_problem(message: str) -> str | None:
 
 
 def latest_stable_tag(root: Path) -> str | None:
+    head = subprocess.run(["git", "rev-parse", "--verify", "--quiet", "HEAD"], cwd=root, capture_output=True)
+
+    if head.returncode != 0:
+        return None
+
     tags = _git(root, "tag", "--list", "v*", "--merged", "HEAD").split()
     stable = [tag for tag in tags if STABLE_TAG.match(tag)]
 

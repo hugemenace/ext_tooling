@@ -9,15 +9,17 @@
 # ~~~
 
 
+import re
 import datetime
 
 from .commits import Commit
-from .versions import Version
+from .versions import Version, parse_version
 
 
 HEADING = "# Changelog\n"
 SECTIONS = (("Breaking Changes", None), ("Features", "feat"), ("Bug Fixes", "fix"), ("Performance", "perf"))
 EMPTY = "Maintenance release."
+SECTION_VERSION = re.compile(r"^##+ \[?v?(?P<version>\d+\.\d+\.\d+)", re.MULTILINE)
 
 
 def section(version: Version, date: datetime.date, commits: list[Commit]) -> str:
@@ -37,6 +39,12 @@ def with_section(changelog: str, new_section: str) -> str:
     body = changelog.removeprefix(HEADING).lstrip("\n")
 
     return HEADING + "\n" + new_section + ("\n" + body if body else "")
+
+
+def latest_version(changelog: str) -> Version | None:
+    match = SECTION_VERSION.search(changelog)
+
+    return parse_version(match.group("version")) if match else None
 
 
 def bump_for(commits: list[Commit]) -> str:

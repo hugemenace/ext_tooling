@@ -1,0 +1,232 @@
+# ████████╗ ██████╗  ██████╗ ██╗     ██╗███╗   ██╗ ██████╗
+# ╚══██╔══╝██╔═══██╗██╔═══██╗██║     ██║████╗  ██║██╔════╝
+#    ██║   ██║   ██║██║   ██║██║     ██║██╔██╗ ██║██║  ███╗
+#    ██║   ██║   ██║██║   ██║██║     ██║██║╚██╗██║██║   ██║
+#    ██║   ╚██████╔╝╚██████╔╝███████╗██║██║ ╚████║╚██████╔╝
+#    ╚═╝    ╚═════╝  ╚═════╝ ╚══════╝╚═╝╚═╝  ╚═══╝ ╚═════╝
+# Extension Tooling: Shared formatting, checks and release tooling for Huge Menace's Blender extensions
+# Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
+# ~~~
+
+
+import os
+import pytest
+import zipfile
+import subprocess
+
+from pathlib import Path
+from sync import write_text
+from lib.smoke import smoke_test
+from lib.versions import Version
+from lib.project import load_project
+from lib.changelog import latest_version
+from check import check_versions, version_sources
+
+
+MANIFEST = 'schema_version = "1.0.0"\nid = "demo"\nversion = "1.2.0"\nname = "Demo"\ntagline = "A demo"\n'
+CARGO = '[package]\nname = "demo-native"\nversion = "1.2.0"\n\n[dependencies]\nserde = { version = "1.0.0" }\n'
+LOCK = (
+    'version = 4\n\n[[package]]\nname = "demo-native"\nversion = "1.2.0"\n\n'
+    '[[package]]\nname = "serde"\nversion = "1.0.0"\n'
+)
+BLENDER = os.environ.get("BLENDER_MIN")
+SMOKE_MANIFEST = (
+    'schema_version = "1.0.0"\nid = "demo"\nversion = "1.0.0"\nname = "Demo"\ntagline = "A demo"\n'
+    'maintainer = "Huge Menace"\ntype = "add-on"\nblender_version_min = "4.2.0"\n'
+    'license = ["SPDX:GPL-3.0-or-later"]\n'
+)
+PREFERENCES = """
+import bpy
+import json
+from pathlib import Path
+
+
+class DemoPreferences(bpy.types.AddonPreferences):
+    bl_idname = __package__
+    flag: bpy.props.BoolProperty()
+    count: bpy.props.IntProperty(min=0, max=10)
+    ratio: bpy.props.FloatProperty(min=0.0, max=1.0)
+    colour: bpy.props.FloatVectorProperty(subtype="COLOR", size=3, min=0.0, max=1.0)
+    mode: bpy.props.EnumProperty(items=[("ONE", "One", ""), ("TWO", "Two", "")])
+    layers: bpy.props.EnumProperty(items=[("A", "A", ""), ("B", "B", "")], options={"ENUM_FLAG"})
+    label: bpy.props.StringProperty()
+    internal: bpy.props.BoolProperty(options={"SKIP_SAVE"})
+
+
+def store():
+    return Path(bpy.utils.user_resource("CONFIG", create=True)) / "demo_preferences.json"
+
+
+def preferences():
+    return bpy.context.preferences.addons[__package__].preferences
+"""
+SAVING = PREFERENCES + """
+
+def register():
+    bpy.utils.register_class(DemoPreferences)
+
+    if store().is_file():
+        for key, value in json.loads(store().read_text()).items():
+            setattr(preferences(), key, set(value) if key == "layers" else value)
+
+
+def unregister():
+    names = ("flag", "count", "ratio", "colour", "mode", "layers", "label")
+    values = {name: getattr(preferences(), name) for name in names}
+    values = {name: sorted(value) if isinstance(value, set) else value for name, value in values.items()}
+    values["colour"] = list(values["colour"])
+    store().write_text(json.dumps(values))
+    bpy.utils.unregister_class(DemoPreferences)
+"""
+FORGETFUL = PREFERENCES + """
+
+def register():
+    bpy.utils.register_class(DemoPreferences)
+
+
+def unregister():
+    bpy.utils.unregister_class(DemoPreferences)
+"""
+LEAKING = """
+import bpy
+
+
+class WM_OT_demo_leak(bpy.types.Operator):
+    bl_idname = "wm.demo_leak"
+    bl_label = "Leak"
+
+
+def handler(*arguments):
+    pass
+
+
+def register():
+    bpy.utils.register_class(WM_OT_demo_leak)
+    bpy.types.Scene.demo = bpy.props.IntProperty()
+    bpy.app.handlers.load_post.append(handler)
+
+
+def unregister():
+    pass
+"""
+BROKEN = """
+def register():
+    raise RuntimeError("register exploded")
+
+
+def unregister():
+    pass
+"""
+
+
+def git(root: Path, *arguments: str) -> None:
+    subprocess.run(["git", *arguments], cwd=root, check=True, capture_output=True)
+
+
+@pytest.fixture
+def project(tmp_path: Path) -> Path:
+    write_text(tmp_path / "ext.toml", 'year = 2026\nbanner = "DEMO"\ncrates = ["native"]\n')
+    write_text(tmp_path / "blender_manifest.toml", MANIFEST)
+    write_text(tmp_path / "__init__.py", 'METADATA = {\n    "version": (1, 2, 0),\n    "hash": None,\n}\n')
+    write_text(tmp_path / "native" / "Cargo.toml", CARGO)
+    write_text(tmp_path / "native" / "Cargo.lock", LOCK)
+    write_text(tmp_path / "CHANGELOG.md", "# Changelog\n\n## 1.2.0 — 2026-11-02\n\n## 1.1.0 — 2026-10-01\n")
+    git(tmp_path, "init", "--quiet")
+
+    return tmp_path
+
+
+def test_every_stamped_file_is_a_source(project: Path) -> None:
+    sources = version_sources(load_project(project))
+
+    assert [name for name, _ in sources] == [
+        "blender_manifest.toml", "METADATA in __init__.py", "native/Cargo.toml", "native/Cargo.lock", "CHANGELOG.md",
+    ]
+    assert {version for _, version in sources} == {Version(1, 2, 0)}
+    assert check_versions(load_project(project)).status == "pass"
+
+
+def test_a_lock_entry_for_another_crate_is_ignored(project: Path) -> None:
+    write_text(project / "native" / "Cargo.lock", LOCK.replace('"1.0.0"', '"9.9.9"'))
+
+    assert check_versions(load_project(project)).status == "pass"
+
+
+def test_a_mismatch_lists_every_source(project: Path) -> None:
+    write_text(project / "native" / "Cargo.toml", CARGO.replace('version = "1.2.0"', 'version = "1.1.0"'))
+    outcome = check_versions(load_project(project))
+
+    assert outcome.status == "fail"
+    assert "1.1.0  native/Cargo.toml" in outcome.detail
+    assert "1.2.0  blender_manifest.toml" in outcome.detail
+
+
+def test_the_latest_stable_tag_must_match(project: Path) -> None:
+    git(project, "add", "--all")
+    git(project, "-c", "user.name=Demo", "-c", "user.email=demo@example.com", "commit", "--quiet", "-m", "chore: x")
+    git(project, "tag", "v1.3.0")
+    git(project, "tag", "v1.4.0-rev0")
+    outcome = check_versions(load_project(project))
+
+    assert outcome.status == "fail"
+    assert "1.3.0  the v1.3.0 tag" in outcome.detail
+    assert "v1.4.0" not in outcome.detail
+
+
+def test_changelog_versions_are_read_from_either_heading_style() -> None:
+    assert latest_version("# Changelog\n\n## 2.0.0 — 2026-11-02\n") == Version(2, 0, 0)
+    assert latest_version("# Changelog\n\n### [0.0.8](https://x/compare/v0.0.7...v0.0.8) (2026-10-14)\n") == Version(
+        0, 0, 8
+    )
+    assert latest_version("# Changelog\n") is None
+
+
+def build_addon(directory: Path, source: str) -> Path:
+    archive = directory / "demo.zip"
+
+    with zipfile.ZipFile(archive, "w") as zipped:
+        zipped.writestr("blender_manifest.toml", SMOKE_MANIFEST)
+        zipped.writestr("__init__.py", source)
+
+    return archive
+
+
+blender_only = pytest.mark.skipif(BLENDER is None, reason="BLENDER_MIN isn't set")
+
+
+@blender_only
+def test_smoke_round_trips_saved_preferences(tmp_path: Path) -> None:
+    assert BLENDER is not None
+    result = smoke_test(BLENDER, build_addon(tmp_path, SAVING), "demo")
+
+    assert result.problems == ()
+    assert result.preferences == 7
+
+
+@blender_only
+def test_smoke_reports_preferences_lost_on_restart(tmp_path: Path) -> None:
+    assert BLENDER is not None
+    result = smoke_test(BLENDER, build_addon(tmp_path, FORGETFUL), "demo")
+
+    assert len(result.problems) == 7
+    assert "preferences.count came back as 0 after a restart, not 1" in result.problems
+
+
+@blender_only
+def test_smoke_reports_registrations_left_behind(tmp_path: Path) -> None:
+    assert BLENDER is not None
+    result = smoke_test(BLENDER, build_addon(tmp_path, LEAKING), "demo")
+
+    assert "WM_OT_demo_leak is still registered after disabling" in result.problems
+    assert "Scene.demo is still registered after disabling" in result.problems
+    assert "bpy.app.handlers.load_post still holds a handler after disabling" in result.problems
+
+
+@blender_only
+def test_smoke_reports_a_failing_register(tmp_path: Path) -> None:
+    assert BLENDER is not None
+    result = smoke_test(BLENDER, build_addon(tmp_path, BROKEN), "demo")
+
+    assert len(result.problems) == 1
+    assert result.problems[0].startswith("Enabling the add-on failed:")
+    assert "register exploded" in result.problems[0]

@@ -88,12 +88,7 @@ def check_preconditions(project: Project, skip_checks: bool) -> None:
     if skip_checks:
         return
 
-    check = project.tooling / "check.py"
-
-    if not check.is_file():
-        raise ReleaseError("check.py doesn't exist yet; pass --skip-checks")
-
-    if subprocess.run([sys.executable, str(check)], cwd=project.root).returncode != 0:
+    if subprocess.run([sys.executable, str(project.tooling / "check.py")], cwd=project.root).returncode != 0:
         raise ReleaseError("check.py failed")
 
 
