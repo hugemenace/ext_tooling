@@ -1,0 +1,145 @@
+import re
+import sys
+import argparse
+
+from pathlib import Path
+from dataclasses import dataclass
+from lib.project import Project, ProjectError, load_project
+
+
+CONFIGS_DIRECTORY = Path(__file__).resolve().parent / "configs"
+TEMPLATES_DIRECTORY = Path(__file__).resolve().parent / "templates"
+RUST_DIRECTORY = CONFIGS_DIRECTORY / "rust"
+RUST_FILES = ("rustfmt.toml", "clippy.toml")
+SEEDED_FILES = ("pyrightconfig.json", "ruff.toml")
+RELEASE_PROFILE = re.compile(r"^\[profile\.release\]\n(?:[^\[\n].*\n?|\n)*", re.MULTILINE)
+
+
+@dataclass(frozen=True)
+class Target:
+    path: Path
+    content: str
+    seeded: bool = False
+
+
+def targets(project: Project) -> list[Target]:
+    return [*_copied(project), _license(project), *_rust(project), *_seeded(project)]
+
+
+def is_stale(target: Target) -> bool:
+    if not target.path.is_file():
+        return True
+
+    return not target.seeded and read_text(target.path) != target.content
+
+
+def with_release_profile(cargo: str, profile: str) -> str:
+    match = RELEASE_PROFILE.search(cargo)
+
+    if match is None:
+        return cargo.rstrip("\n") + "\n\n" + profile
+
+    block = match.group(0)
+    trailing = block[len(block.rstrip("\n")) + 1:]
+
+    return cargo[:match.start()] + profile + trailing + cargo[match.end():]
+
+
+def render(template: str, values: dict[str, str]) -> str:
+    for key, value in values.items():
+        template = template.replace("{" + key + "}", value)
+
+    return template
+
+
+def read_text(path: Path) -> str:
+    with path.open(encoding="utf-8", newline="") as file:
+        return file.read()
+
+
+def write_text(path: Path, content: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    with path.open("w", encoding="utf-8", newline="") as file:
+        file.write(content)
+
+
+def _copied(project: Project) -> list[Target]:
+    sources = sorted(path for path in CONFIGS_DIRECTORY.rglob("*") if path.is_file())
+
+    return [
+        Target(project.root / source.relative_to(CONFIGS_DIRECTORY), read_text(source))
+        for source in sources
+        if RUST_DIRECTORY not in source.parents
+    ]
+
+
+def _license(project: Project) -> Target:
+    values = {"name": project.name, "tagline": project.tagline, "year": str(project.year)}
+
+    return Target(project.root / "LICENSE", render(read_text(TEMPLATES_DIRECTORY / "LICENSE.template"), values))
+
+
+def _rust(project: Project) -> list[Target]:
+    profile = read_text(RUST_DIRECTORY / "profile.toml")
+    rust_targets: list[Target] = []
+
+    for crate in project.crates:
+        crate_directory = project.root / crate
+        cargo = crate_directory / "Cargo.toml"
+
+        if not cargo.is_file():
+            raise ProjectError(f"Crate '{crate}' in ext.toml has no Cargo.toml")
+
+        rust_targets.extend(Target(crate_directory / name, read_text(RUST_DIRECTORY / name)) for name in RUST_FILES)
+        rust_targets.append(Target(cargo, with_release_profile(read_text(cargo), profile)))
+
+    return rust_targets
+
+
+def _seeded(project: Project) -> list[Target]:
+    values = {"tooling": project.tooling_path}
+
+    return [
+        Target(project.root / name, render(read_text(TEMPLATES_DIRECTORY / f"{name}.template"), values), seeded=True)
+        for name in SEEDED_FILES
+    ]
+
+
+def _parse_arguments() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Copy the shared configs into this repository.")
+    parser.add_argument("--check", action="store_true", help="Report files that differ, and change nothing.")
+
+    return parser.parse_args()
+
+
+def main() -> int:
+    arguments = _parse_arguments()
+
+    try:
+        project = load_project()
+        stale = [target for target in targets(project) if is_stale(target)]
+    except ProjectError as error:
+        print(f"sync: {error}", file=sys.stderr)
+
+        return 2
+
+    for target in stale:
+        relative = target.path.relative_to(project.root).as_posix()
+
+        if arguments.check:
+            print(f"{relative}: {'out of date' if target.path.is_file() else 'missing'}")
+        else:
+            print(f"{'Updated' if target.path.is_file() else 'Created'} {relative}")
+            write_text(target.path, target.content)
+
+    if arguments.check and stale:
+        print(f"Run `python {project.tooling_path}/sync.py` to update them.")
+
+        return 1
+
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

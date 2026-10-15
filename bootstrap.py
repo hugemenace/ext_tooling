@@ -1,0 +1,85 @@
+import sys
+import argparse
+import subprocess
+
+from pathlib import Path
+from lib.stubs import patch_stubs
+from lib.project import Project, ProjectError, load_project
+
+
+MINIMUM_PYTHON = (3, 12)
+
+
+def run(command: list[str], cwd: Path) -> None:
+    print(f"$ {' '.join(command)}", flush=True)
+    subprocess.run(command, cwd=cwd, check=True)
+
+
+def python_version(python: str) -> tuple[int, int]:
+    output = subprocess.run(
+        [python, "-c", "import sys; print(sys.version_info[0], sys.version_info[1])"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    major, minor = output.split()
+
+    return int(major), int(minor)
+
+
+def bootstrap(project: Project, python: str, recreate: bool) -> None:
+    if (project.root / ".gitmodules").is_file():
+        run(["git", "submodule", "update", "--init", "--recursive"], project.root)
+
+    venv = project.root / ".venv"
+
+    if recreate or not venv.is_dir():
+        run([python, "-m", "venv", "--clear", str(venv)], project.root)
+
+    requirements = project.tooling / "requirements-dev.txt"
+    run([str(project.venv_executable("python")), "-m", "pip", "install", "-r", str(requirements)], project.root)
+
+    if not patch_stubs(venv):
+        print("bootstrap: the bpy stubs weren't found, so Context's properties are left unpatched", file=sys.stderr)
+
+
+def _parse_arguments() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Set up the development environment in .venv.")
+    parser.add_argument("--python", default=sys.executable, help="The interpreter to create .venv with.")
+    parser.add_argument("--recreate", action="store_true", help="Delete and recreate .venv.")
+
+    return parser.parse_args()
+
+
+def main() -> int:
+    arguments = _parse_arguments()
+
+    try:
+        project = load_project()
+    except ProjectError as error:
+        print(f"bootstrap: {error}", file=sys.stderr)
+
+        return 2
+
+    version = python_version(arguments.python)
+
+    if version < MINIMUM_PYTHON:
+        required = ".".join(str(part) for part in MINIMUM_PYTHON)
+        print(f"bootstrap: Python {required} or newer is needed, {arguments.python} is {version[0]}.{version[1]}")
+
+        return 2
+
+    try:
+        bootstrap(project, arguments.python, arguments.recreate)
+    except subprocess.CalledProcessError as error:
+        print(f"bootstrap: command failed with exit code {error.returncode}", file=sys.stderr)
+
+        return 1
+
+    print(f"Ready: {project.root / '.venv'} is set up.")
+
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,9 @@
+{
+    "pythonVersion": "3.11",
+    "typeCheckingMode": "strict",
+    "reportMissingModuleSource": "none",
+    "reportInvalidTypeForm": "none",
+    "reportUnknownArgumentType": "none",
+    "reportUnknownMemberType": "none",
+    "reportUnknownVariableType": "none"
+}

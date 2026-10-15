@@ -1,0 +1,118 @@
+import os
+import sys
+import tomllib
+
+from pathlib import Path
+from typing import TypeVar
+from dataclasses import dataclass
+
+
+CONFIG_NAME = "ext.toml"
+MANIFEST_NAME = "blender_manifest.toml"
+TOOLING_DIRECTORY = Path(__file__).resolve().parent.parent
+
+T = TypeVar("T")
+
+
+class ProjectError(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class Project:
+    root: Path
+    tooling: Path
+    name: str
+    tagline: str
+    year: int
+    crates: tuple[str, ...]
+
+    @property
+    def is_tooling(self) -> bool:
+        return self.root == self.tooling
+
+    @property
+    def tooling_path(self) -> str:
+        return Path(os.path.relpath(self.tooling, self.root)).as_posix()
+
+    def venv_executable(self, name: str) -> Path:
+        if sys.platform == "win32":
+            return self.root / ".venv" / "Scripts" / f"{name}.exe"
+
+        return self.root / ".venv" / "bin" / name
+
+
+def find_root(start: Path) -> Path:
+    for directory in (start, *start.parents):
+        if (directory / CONFIG_NAME).is_file():
+            return directory
+
+    raise ProjectError(f"No {CONFIG_NAME} found in {start} or any parent directory")
+
+
+def load_project(start: Path | None = None) -> Project:
+    root = find_root((start or Path.cwd()).resolve())
+    config = _read_toml(root / CONFIG_NAME)
+    manifest_path = root / MANIFEST_NAME
+    manifest = _read_toml(manifest_path) if manifest_path.is_file() else None
+    name = _identity_field("name", config, manifest)
+    tagline = _identity_field("tagline", config, manifest)
+
+    return Project(
+        root=root,
+        tooling=TOOLING_DIRECTORY,
+        name=name,
+        tagline=tagline,
+        year=_required(config, "year", int),
+        crates=_string_tuple(config, "crates"),
+    )
+
+
+def _read_toml(path: Path) -> dict[str, object]:
+    try:
+        with path.open("rb") as file:
+            return tomllib.load(file)
+    except tomllib.TOMLDecodeError as error:
+        raise ProjectError(f"{path}: {error}") from error
+
+
+def _identity_field(key: str, config: dict[str, object], manifest: dict[str, object] | None) -> str:
+    if manifest is None:
+        return _required(config, key, str)
+
+    if key in config:
+        raise ProjectError(f"{CONFIG_NAME} sets '{key}', which comes from {MANIFEST_NAME} in an extension")
+
+    return _required(manifest, key, str)
+
+
+def _required(table: dict[str, object], key: str, kind: type[T]) -> T:
+    if key not in table:
+        raise ProjectError(f"Missing required key '{key}'")
+
+    return _typed(table, key, kind)
+
+
+def _optional(table: dict[str, object], key: str, kind: type[T], default: T) -> T:
+    if key not in table:
+        return default
+
+    return _typed(table, key, kind)
+
+
+def _typed(table: dict[str, object], key: str, kind: type[T]) -> T:
+    value = table[key]
+
+    if not isinstance(value, kind):
+        raise ProjectError(f"'{key}' must be a {kind.__name__}, not {type(value).__name__}")
+
+    return value
+
+
+def _string_tuple(table: dict[str, object], key: str) -> tuple[str, ...]:
+    values: list[object] = _optional(table, key, list, [])
+
+    if not all(isinstance(value, str) for value in values):
+        raise ProjectError(f"'{key}' must be a list of strings")
+
+    return tuple(str(value) for value in values)

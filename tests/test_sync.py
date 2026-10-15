@@ -1,0 +1,109 @@
+import pytest
+
+from pathlib import Path
+from lib.project import ProjectError, load_project
+from sync import Target, render, targets, is_stale, write_text, with_release_profile
+
+
+PROFILE = '[profile.release]\nlto = true\nstrip = "symbols"\n'
+MANIFEST = 'id = "demo"\nname = "Demo"\ntagline = "A demo extension"\n'
+
+
+def make_project(root: Path, config: str = "year = 2026\n", manifest: str | None = MANIFEST) -> Path:
+    write_text(root / "ext.toml", config)
+
+    if manifest is not None:
+        write_text(root / "blender_manifest.toml", manifest)
+
+    return root
+
+
+def test_profile_is_appended_when_missing() -> None:
+    cargo = '[package]\nname = "demo"\n'
+
+    assert with_release_profile(cargo, PROFILE) == '[package]\nname = "demo"\n\n' + PROFILE
+
+
+def test_profile_is_replaced_and_following_tables_kept() -> None:
+    cargo = '[package]\nname = "demo"\n\n[profile.release]\nlto = false\n\n[dependencies]\npyo3 = "0.23"\n'
+    expected = '[package]\nname = "demo"\n\n' + PROFILE + '\n[dependencies]\npyo3 = "0.23"\n'
+
+    assert with_release_profile(cargo, PROFILE) == expected
+
+
+def test_profile_at_end_of_file_is_replaced() -> None:
+    cargo = '[package]\nname = "demo"\n\n[profile.release]\nlto = false\nopt-level = 2'
+
+    assert with_release_profile(cargo, PROFILE) == '[package]\nname = "demo"\n\n' + PROFILE
+
+
+def test_matching_profile_is_unchanged() -> None:
+    cargo = '[package]\nname = "demo"\n\n' + PROFILE + '\n[dependencies]\npyo3 = "0.23"\n'
+
+    assert with_release_profile(cargo, PROFILE) == cargo
+
+
+def test_render_replaces_only_known_keys() -> None:
+    assert render('{"extends": "{tooling}/base.json", "x": {}}', {"tooling": "tooling"}) == (
+        '{"extends": "tooling/base.json", "x": {}}'
+    )
+
+
+def test_name_and_tagline_come_from_the_manifest(tmp_path: Path) -> None:
+    project = load_project(make_project(tmp_path))
+
+    assert (project.name, project.tagline, project.year) == ("Demo", "A demo extension", 2026)
+
+
+def test_name_in_ext_toml_is_rejected_for_an_extension(tmp_path: Path) -> None:
+    make_project(tmp_path, config='name = "Demo"\nyear = 2026\n')
+
+    with pytest.raises(ProjectError, match="comes from blender_manifest.toml"):
+        load_project(tmp_path)
+
+
+def test_project_without_manifest_reads_ext_toml(tmp_path: Path) -> None:
+    make_project(tmp_path, config='name = "Common"\ntagline = "Shared code"\nyear = 2025\n', manifest=None)
+
+    assert load_project(tmp_path).name == "Common"
+
+
+def test_root_is_found_from_a_subdirectory(tmp_path: Path) -> None:
+    make_project(tmp_path)
+    nested = tmp_path / "modules" / "core"
+    nested.mkdir(parents=True)
+
+    assert load_project(nested).root == tmp_path.resolve()
+
+
+def test_crate_without_cargo_toml_is_an_error(tmp_path: Path) -> None:
+    make_project(tmp_path, config='year = 2026\ncrates = ["native"]\n')
+
+    with pytest.raises(ProjectError, match="has no Cargo.toml"):
+        targets(load_project(tmp_path))
+
+
+def test_license_is_rendered_from_the_project(tmp_path: Path) -> None:
+    project = load_project(make_project(tmp_path))
+    license_target = next(target for target in targets(project) if target.path.name == "LICENSE")
+
+    assert license_target.content.startswith("Demo: A demo extension\nCopyright (C) 2026 ")
+
+
+def test_seeded_files_are_only_stale_when_missing(tmp_path: Path) -> None:
+    path = tmp_path / "ruff.toml"
+    target = Target(path, 'extend = "tooling/ruff.base.toml"\n', seeded=True)
+
+    assert is_stale(target)
+
+    write_text(path, 'extend = "tooling/ruff.base.toml"\n\n[lint]\nignore = ["F401"]\n')
+
+    assert not is_stale(target)
+
+
+def test_synced_files_are_stale_when_different(tmp_path: Path) -> None:
+    path = tmp_path / ".editorconfig"
+    target = Target(path, "root = true\n")
+    write_text(path, "root = true\r\n")
+
+    assert is_stale(target)
