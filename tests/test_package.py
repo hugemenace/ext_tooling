@@ -62,6 +62,9 @@ def test_include_patterns_and_exclusions() -> None:
     assert not is_included("tests/test_engine.py", patterns)
     assert not is_included("modules/tooling/skip.py", patterns)
     assert not is_included("modules/core/__pycache__/engine.pyc", patterns)
+    assert is_included("common/ui.py", ("common/*.py",))
+    assert not is_included("common/tests/test_blender.py", ("common/*.py",))
+    assert not is_included("common/tests/addon/__init__.py", ("common/*.py",))
 
 
 def test_zip_names_follow_blenders_split_platform_format() -> None:
