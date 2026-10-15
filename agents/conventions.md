@@ -1,0 +1,323 @@
+# Huge Menace Conventions
+
+These conventions apply to every Huge Menace extension repository: the add-ons (`ext_relay`, `ext_uven`, `ext_select_pro`) and the shared repositories (`ext_tooling`, `ext_common`, `ext_predict_pro`, `ext_repository`). They are written for anyone changing the code, people and coding agents alike.
+
+Every repository follows the same style and naming, with no exceptions for older code. Each repository's `AGENTS.md` covers what is specific to it: its architecture, and any edge cases these conventions don't settle. Where the two disagree, the repository's `AGENTS.md` wins.
+
+This file lives in `ext_tooling` and reaches the other repositories as the `tooling/` submodule. It only exists after `git clone --recursive` or `git submodule update --init`.
+
+
+## Before You Change Anything
+
+- Read the code around the change and follow it. Consistency with the existing code beats general best practice.
+- Keep the diff focused on the task. Don't refactor, rename or reformat code you weren't asked to touch.
+- Prefer the smallest change that fully solves the problem, and straightforward code over clever or abstract code.
+- Reuse the vocabulary, helpers and patterns that already exist before adding new ones.
+- Don't add a dependency without discussing it first.
+
+
+## Repository Layout
+
+A repository named `ext_<name>` is checked out or mounted as a folder named `<name>`. The add-on packages are therefore `relay`, `uven` and `select_pro`, and imports never mention `ext_`.
+
+```
+<add-on>/
+├── __init__.py               METADATA and the common.registration bootstrap
+├── blender_manifest.toml
+├── ext.toml                  tooling config: id, banner, files to stamp, crates, platforms, includes
+├── AGENTS.md
+├── CLAUDE.md                 imports AGENTS.md
+├── CHANGELOG.md              user-facing, shipped in the extension zip
+├── modules/<group>/…         feature groups
+├── native/                   Rust crate and typed stubs (add-ons with a native module)
+├── common/                   ← ext_common (submodule)
+├── predict_pro/              ← ext_predict_pro (submodule, Select Pro only)
+└── tooling/                  ← ext_tooling (submodule, never shipped)
+```
+
+**Submodules are owned by their own repositories.** Don't edit `common/`, `predict_pro/` or `tooling/` from inside an add-on. Make the change in that repository, tag a release there, then move the add-on's submodule to the new tag.
+
+**`common` is vendored, not installed.** Each add-on carries its own copy, so `common`:
+
+- uses relative imports only, and never assumes its own top-level name;
+- registers no Blender class with a fixed idname;
+- takes anything that needs a name, prefix or URL from the `Host` record the add-on passes in at bootstrap.
+
+
+## Commands
+
+Run these from the repository root.
+
+| Task | Command |
+|---|---|
+| Create `.venv` (Python 3.12 or newer) and install the dev dependencies (optionally the commit-message hook) | `python tooling/bootstrap.py` |
+| Update the shared configs | `python tooling/sync.py [--check]` |
+| Format | `python tooling/format.py [--check \| --diff] [paths…]` |
+| Run every check | `python tooling/check.py` |
+| Build the native module | `python tooling/build_native.py` |
+| Release | `python tooling/release.py [patch \| minor \| major \| X.Y.Z] [--dry-run] [--yes] [--push]` |
+
+`check.py` runs:
+
+- basedpyright and ruff;
+- pytest;
+- `cargo test --no-default-features`, `cargo fmt --check` and clippy;
+- `format.py --check` and `sync.py --check`;
+- the version-match check;
+- a headless smoke test on the minimum and latest Blender.
+
+Run `format.py` and basedpyright over any file you touch before handing work back.
+
+**Type checking:**
+
+- Run basedpyright as `.venv/bin/basedpyright <path>`. Never use bare `pyright` or `npx pyright`.
+- `bpy` types come from `fake-bpy-module-4.5`, the API of the minimum supported Blender. `bootstrap.py` patches one known gap in it: `Context`'s properties.
+
+**Shared configs.** `sync.py` copies these from `tooling` and `--check` fails on any drift, so change them in `ext_tooling`, never in place:
+
+- `.editorconfig`, `.gitattributes`, `.gitignore` and `.vscode/settings.json`;
+- `LICENSE` (filled in from the project's name and tagline), `gpl-3.0.txt` and `.github/` (funding, issue and PR templates);
+- for each crate in `ext.toml`: `rustfmt.toml`, `clippy.toml` and the `[profile.release]` table of `Cargo.toml`.
+
+Ignore rules for one repository go in a `.gitignore` inside the folder they apply to. `pyrightconfig.json` and `ruff.toml` are created once by `sync.py` and then belong to the repository: they extend the shared base and add only what the repository needs.
+
+**Blender binaries** come from the `BLENDER_MIN` (4.5.0) and `BLENDER_LATEST` environment variables. Never write a local Blender path into a tracked file.
+
+**Headless checks.** Static checks can't exercise `bpy`, so verify geometry and maths headlessly with `"$BLENDER_LATEST" --background --factory-startup --python <script>`. Keep scratch scripts outside the repository. Anything interactive still needs checking by hand in a running Blender.
+
+**Dev install.** Blender loads an extension by folder name. Symlink the repository into Blender's `extensions/user_default/` under the extension ID (`relay`), not the repository name (`ext_relay`).
+
+
+## Code Style
+
+`format.py` enforces the mechanical rules below. Write code that already follows them, so the formatter has nothing to change.
+
+### Formatting
+
+- **Line width** is 120 columns. Don't wrap lines that fit.
+- **Indentation** is 4 spaces in every file type. The shared `.editorconfig` also sets LF line endings, a final newline and no trailing whitespace.
+- **Quotes** are double quotes, including dictionary keys and Blender enum values (`{"FINISHED"}`). A string switches to single quotes only when it contains a double quote.
+- **Banner header.** Every `.py`, `.rs`, `.js` and `.sh` file starts with the repository's ASCII banner, tagline and copyright line, ending in `~~~`, then two blank lines.
+  - `format.py` inserts and checks it from `ext.toml`, so don't hand-edit it.
+  - The copyright year is the year the file was created. The check leaves an existing year alone.
+
+### Blank Lines
+
+- **Two blank lines** after the import block, and around every top-level function and class.
+- **Constants:** consecutive top-level constants are separated by one blank line, or none when they belong together. Never two.
+- **One blank line** between class members: class variables, methods and nested classes. A blank line never separates a decorator or a comment from the definition it belongs to.
+- **Before a `return`:** one blank line goes before every `return` that isn't the first statement in its block. That applies equally to a function's final `return` and to an early `return` inside a guard:
+
+  ```python
+  if not pairs:
+      self.report({"WARNING"}, "Select at least one edge")
+
+      return None
+
+  return pairs
+  ```
+
+  A `return` that is the only statement in its block stays directly under its `if`.
+- **`continue` and `break`** stay directly under the line before them.
+- Single blank lines can group steps within a function body.
+- Never leave three or more blank lines in a row. When you delete code, remove the blank lines that went with it.
+
+### Imports
+
+- **Placement.** Imports sit at the top of the module, after the banner. A `from __future__` import goes first.
+- **Groups.** Three groups, separated by one blank line, in this order:
+  1. plain `import x`;
+  2. absolute `from x import y`;
+  3. relative `from .x import y`.
+- **Sorting.** Within a group, sort by line length, shortest first. Ties keep their order.
+  - A trailing comment such as `# pyright: ignore[…]` doesn't count toward the length.
+  - A wrapped import sorts by its length as if it were on one line.
+- **One module per statement.** Never `import *`.
+- **Wrapping.** A `from … import` over 120 columns goes in parentheses: names fill each line at a 4-space indent, with a trailing comma.
+- **Guarded imports** stay where they are: `if TYPE_CHECKING:`, `if NATIVE_AVAILABLE:`, `try`, or inside a function.
+- **Comments in the import block.** A comment on its own line inside the block stops `format.py` from rewriting that file. Keep comments on the import they describe.
+
+### Names
+
+- **Use full, unabbreviated words:** `index` not `idx` or `i`, `edge` not `e`, `preferences` not `prefs`, `operator` not `op`, `high` and `low` not `hi` and `lo`.
+  - **Accepted abbreviations** are the ones Blender's own API uses:
+    - `obj` for an object;
+    - `mod` and `mods` for modifiers;
+    - `bm` for a BMesh;
+    - `vert` and `verts` for vertices;
+    - `col` for a layout column;
+    - `km` and `kmi` for a keymap and a keymap item.
+  - **The context parameter** is always `context`, as in Blender's own API, never `ctx`. The `ctx_` prefix on poll check functions (`ctx_is_object_mode`) is a naming prefix, not a parameter, and stays.
+- **Constants and module-level configuration** are `UPPER_SNAKE_CASE` (`ORDER`, `REGISTERABLES`). Locals and parameters are lowercase.
+- **Private methods** start with `_`.
+  - Blender's own callbacks keep their names: `poll`, `invoke`, `execute`, `modal`, `draw`, `register` and `unregister`.
+  - Every other method that is only called from inside its class hierarchy is private, including hooks a base class calls on its subclasses (`_on_invoke`).
+- **Blender names.** `<prefix>` is the extension ID: `relay`, `uven` or `select_pro`. `<PREFIX>` and `<Prefix>` are the same in upper case and PascalCase: `SELECT_PRO`, `SelectPro`. Shared code such as `predict_pro` takes its host's prefix from the `Host` record.
+
+  | Thing | Pattern | Example |
+  |---|---|---|
+  | Operator idname | `<category>.<prefix>_<name>` | `mesh.relay_clear_edge_marks`, `object.relay_mirror` |
+  | Operator class | `<CATEGORY>_OT_<prefix>_<name>`, matching its idname | `MESH_OT_relay_clear_edge_marks` |
+  | Menu class and idname | `<PREFIX>_MT_<name>` | `RELAY_MT_bevel`, `SELECT_PRO_MT_pie` |
+  | Panel class and idname | `<SPACE>_PT_<prefix>_<name>` | `IMAGE_PT_uven_pack` |
+  | UIList class | `<SPACE>_UL_<prefix>_<name>` | `VIEW3D_UL_uven_bake_groups` |
+  | PropertyGroup | `<Prefix><Name>` | `UvenBakeSet` |
+  | Add-on preferences class | `<Prefix>Preferences` | `RelayPreferences` |
+  | Root property on a Blender type | `<type>.<prefix>`, one per type, holding everything else | `scene.uven.bake_set` |
+  | Custom ID property | `<prefix>_<name>` | `relay_asset`, `uven_uv_state` |
+  | Mesh attribute | `<prefix>_<name>` | `uven_stack` |
+  | Node group | `<Prefix>.<Name>` | `Relay.LinearArray` |
+
+  - **`<category>`** is the operator category (`object`, `mesh`, `uv`, `view3d`, `wm`…). The class takes the same word in capitals, as `MESH_OT_…` does for `mesh.…`.
+  - **Operator names.** An operator that performs one action starts with its verb (`clear_edge_marks`, `save_selection`). An interactive tool is named after the tool (`mirror`, `edge_bevel`), as Blender's own `mesh.bevel` is.
+  - **Menus** are called from several places, so they carry only the prefix.
+  - **Panels and UI lists** belong to one editor, so `<SPACE>` is that editor (`VIEW3D`, `IMAGE`, `NODE`). This keeps a 3D Viewport panel and a Shader Editor panel with the same name apart.
+
+### Types, Comments and Docstrings
+
+- **Everything is typed.** Annotate every parameter and return type, and every class attribute whose type can't be inferred. That includes Blender operators, where `context`, `event` and the return set all get types.
+  - Code must pass basedpyright in strict mode, as set in `tooling/pyrightconfig.base.json`, and ruff's annotation rules, with zero errors.
+  - Blender properties declared as `flag: BoolProperty(...)` read back as unknown types, so the base config turns off the three rules that report unknown types spreading. Every other strict rule applies.
+  - A `# pyright: ignore[rule]` needs the specific rule and a reason the checker can't see, such as a gap in `fake-bpy-module`.
+- **Operator results** are typed `-> OperatorResult`, from `common.typing`. It is the set of Blender's literal return values, so a typo such as `{"FINISH"}` fails the check.
+- **Optional values.** The stubs type many context members as optional.
+  - Where Blender guarantees a value, narrow it with `assert value is not None`: `self.layout` in `draw`, or `context.scene` in an operator.
+  - Where it can really be missing, such as `context.active_object`, check it in `poll` or with an `if`.
+- **Registered properties** such as `scene.uven` and the add-on preferences are unknown to the stubs. Read them through a typed accessor function in `lib`, as Relay's `relay_preferences()` does, never by attribute access on the Blender type.
+- No docstrings or docblocks on functions, classes or methods. Strings Blender shows to users, such as `bl_description`, aren't docstrings and are fine.
+- **Comments are rare.** Write one only for a reason the code can't express, such as:
+  - a Blender API quirk;
+  - an ordering that would break in a non-obvious way;
+  - a trade-off.
+
+  Don't restate what well-named code already says. A comment that describes the code wrongly is a bug, so delete or fix it.
+- **No references to internal working files.** Comments and docs never cite plans, tasks, spikes or task IDs. State the reason directly.
+
+
+## Architecture Shared by Every Add-on
+
+### Modules and Groups
+
+Registration is automatic, through `common.registration`. Nothing keeps a hand-written list of groups or modules.
+
+- **A group** is a subpackage of `modules/`, or any package registered the same way, such as `predict_pro`. `discover_groups` finds groups and orders them by their `ORDER` constant, then by name.
+- **The group's `__init__.py`** is the same short file in every group. Copy an existing one rather than writing it from memory. It:
+  - sets `ORDER` (default `0`);
+  - builds `REGISTERABLES` with `discover_registerables(__path__, __name__)`;
+  - defines `register`, `unregister` and `reload`, each passing straight through to its `common.registration` helper.
+- **Registerables** are the group's loose `.py` modules.
+  - `discover_registerables` orders each one after the siblings it imports from, so reloads never leave a stale binding.
+  - A registerable exposes `register()` and `unregister()` for the classes it defines. A module with nothing to register, such as a shared base class, simply has neither.
+- **Groups are flat.** Only loose modules are collected, so a group has no nested folders. Name files to group them, as in `<mode>_<name>_menu.py`.
+- **Adding things:**
+  - a feature group is a new `modules/<group>/`;
+  - an operator or menu is a new module in its group.
+
+  Neither needs an edit anywhere else. A group is a coherent family, so don't make a "misc" group. Something with no home means a new group is due.
+- **A base class shared by one group** lives in a `shared*.py` module in that group, not in `core`.
+
+**The `ORDER` scale** is the same in every add-on:
+
+| ORDER | Group |
+|---|---|
+| -90 | `native` |
+| -80 | `icons` |
+| -75 | `config` |
+| -70 | `preferences`: registers the class, then loads the preference store |
+| -60 | `properties` |
+| -50 | `lib` |
+| -30 | `predict_pro` |
+| -25 | `core` |
+| 0 | feature groups and `ui` |
+| 100 | `postload`: keymaps and anything else that binds to registered operators |
+
+Groups reload after the groups before them have registered. That ordering is what lets modules that import `NATIVE_AVAILABLE` by value see the real value. Don't move a group across this scale without understanding what depends on it.
+
+### Where Things Go
+
+- **Constants** that more than one module uses belong in `config`, not in whichever module needed them first.
+- **Reusable behaviour** belongs in `lib`. Operators should read as orchestration of `lib` functions, not as copies of them.
+- **One vocabulary per concept, defined in one place.** Don't build a parallel table of labels, icons or values for something that already has one.
+- **Polls** return `poll_with_message(cls, context, *BUNDLE, extra_check)` from `common.polling`. That reports the first failing check's message.
+  - A bundle is a named tuple of checks, such as `SELECTED_MESHES`.
+  - Bundles any add-on could use live in `common.polling`. Bundles specific to one add-on live in its `lib/polling.py`.
+  - Don't spell out a bundle's checks inline, and don't hand-write `poll_message_set` chains.
+- **Errors shown to users** go through `common.errors`.
+- **Keymaps** are a declarative binding table registered through `common.keymaps` in `postload`. Never edit or remove keymap items the add-on didn't create.
+
+### Preferences
+
+- **A setting a user can change is a preference property.**
+  - Its default and metadata come from `config`.
+  - The code reads it through the `preferences` group, never as a constant from `config`.
+- **The preference store** saves every preference property to `<config folder>/<id>_preferences.json`, and restores it on registration, so settings survive reinstalls and a change of install source.
+  - Don't write save or load hooks for individual properties.
+  - Mark properties that shouldn't persist with `options={'SKIP_SAVE'}`. That covers internal flags such as `requires_restart`, and UI state such as the selected preferences tab.
+- **Collections** aren't handled by the store. An add-on that needs one saves it in its own section of the same file.
+
+### Native Modules
+
+- **Analysis happens in Rust.** Python reads from `bpy`, passes data to Rust, and writes the results back.
+- **Data moves as flat numpy arrays**, via `foreach_get` and `foreach_set`. No per-element Python loops on hot paths.
+- **Loading.** `common.native` maps the running OS and CPU to Blender's platform names (`linux-x64`, `windows-x64`, `macos-arm64`, `macos-x64`) and loads `native/_native-<platform>`. Binaries, `ext.toml`, CI and manifests all use those names.
+- **Polls.** Every operator that needs the native module checks that it is available in `poll`, with a poll message saying why it isn't.
+- **Typed stubs** for the native module are declared in `native/__init__.py`, under `if TYPE_CHECKING:`. Keep them in step with the Rust API.
+- **Rust tests** run with `cargo test --no-default-features`. Every crate makes pyo3's `extension-module` a default feature (`[features] default = ["extension-module"]`), never a fixed pyo3 feature. When it is on, the test harness can't link against Python.
+- **ABI.** Crates build against `abi3-py311`, which matches Blender 4.5's Python.
+
+
+## Compatibility
+
+Users update in place, so a name is permanent once it has been released. That covers:
+
+- operator, menu and panel idnames, which user keymaps and Quick Favourites refer to;
+- preference property names and enum items;
+- properties on Blender types, mesh attributes and node group names, which live in users' `.blend` files;
+- config and data filenames (`<id>_preferences.json`, `<id>.version`, and any others an add-on writes).
+
+**Never rename a released name.** If one ever has to change, it needs:
+
+- a migration that carries users' preferences and anything stored in their files across;
+- a breaking-change commit.
+
+The minimum Blender version is 4.5.0 (`blender_version_min = "4.5.0"`). Don't use API added after 4.5.0 without a version check.
+
+
+## Commits and Releases
+
+**Conventional commits:** `type(scope): subject`, with an optional scope. A commit message is that one line, with no body or footer, so the history reads as a stream of subjects.
+
+**Ask first.** Propose each commit message and tag, and wait for the maintainer's approval before committing or tagging. Never run `release.py` with `--yes`.
+
+**`feat` and `fix` subjects become changelog lines**, word for word, with the type and scope removed and the first letter capitalised. Write them for users:
+
+- Use the imperative, in lower case, with no full stop: `feat: add the remesh stack operator to the peripheral menu`.
+- Describe what the user sees, not how it was done: `fix: ensure shared data-blocks are made single user when applying all modifiers`.
+
+**Choosing a type:**
+
+| Type | Use for |
+|---|---|
+| `feat` | Anything a user would notice as new or improved, including UI and wording changes |
+| `fix` | A bug a user could hit |
+| `perf` | A user-visible speed-up |
+| `refactor`, `chore`, `test`, `docs`, `ci`, `build`, `style` | Changes a user wouldn't notice. These are left out of the changelog |
+
+If a user would notice the change, it isn't `chore`.
+
+**Breaking changes** take a `!` after the type: `feat!: require Blender 4.5 LTS or newer`. The subject goes under Breaking Changes in the changelog, so it must say what users need to know.
+
+**Releases:**
+
+- Never edit version numbers by hand. `release.py` stamps every file listed in `ext.toml` and adds the changelog section.
+- `CHANGELOG.md` ships inside the extension. Reword the generated section during the release review if it doesn't read well, but don't add commit hashes, links or author names.
+- Prereleases are built in CI and are never added to the changelog.
+
+
+## What Stays Out of the Repository
+
+- Internal working files: plans, task notes, spikes, scratch scripts and dumps.
+- Local paths, machine-specific setup and personal working preferences. Put these in an untracked `CLAUDE.local.md`, or keep them outside the repository.
+- Build output: `dist/`, wheels, extracted `_native-*` binaries, and `.venv/`.
+
+Once a repository is public its whole history is public, so nothing in this list should ever be committed, even briefly.
