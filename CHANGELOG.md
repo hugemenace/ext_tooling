@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.3 — 2026-10-16
+
+### Bug Fixes
+
+- Leave tests folders out of extension zips
+
 ## 1.1.2 — 2026-10-15
 
 Maintenance release.
