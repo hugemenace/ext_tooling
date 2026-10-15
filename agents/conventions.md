@@ -24,7 +24,7 @@ A repository named `ext_<name>` is checked out or mounted as a folder named `<na
 <add-on>/
 ├── __init__.py               METADATA and the common.registration bootstrap
 ├── blender_manifest.toml
-├── ext.toml                  tooling config: id, banner, files to stamp, crates, platforms, includes
+├── ext.toml                  tooling config: banner, year, crates, platforms, includes
 ├── AGENTS.md
 ├── CLAUDE.md                 imports AGENTS.md
 ├── CHANGELOG.md              user-facing, shipped in the extension zip
@@ -50,7 +50,7 @@ Run these from the repository root.
 
 | Task | Command |
 |---|---|
-| Create `.venv` (Python 3.12 or newer) and install the dev dependencies (optionally the commit-message hook) | `python tooling/bootstrap.py` |
+| Create `.venv` (Python 3.12 or newer) and install the dev dependencies; `--hook` adds the commit-message hook | `python tooling/bootstrap.py [--hook]` |
 | Update the shared configs | `python tooling/sync.py [--check]` |
 | Format | `python tooling/format.py [--check \| --diff] [--only <steps>] [paths…]` |
 | Run every check | `python tooling/check.py` |
@@ -311,9 +311,9 @@ If a user would notice the change, it isn't `chore`.
 
 **Releases:**
 
-- Never edit version numbers by hand. `release.py` stamps every file listed in `ext.toml` and adds the changelog section.
+- Never edit version numbers by hand. `release.py` stamps the manifest, `METADATA` and each crate's `Cargo.toml` and `Cargo.lock`, and adds the changelog section.
 - `CHANGELOG.md` ships inside the extension. Reword the generated section during the release review if it doesn't read well, but don't add commit hashes, links or author names.
-- Prereleases are built in CI and are never added to the changelog.
+- Prereleases are built in CI and are never added to the changelog. `release.py` ignores their `vX.Y.Z-revN` tags, so the next stable section covers everything since the last stable release.
 
 
 ## What Stays Out of the Repository
