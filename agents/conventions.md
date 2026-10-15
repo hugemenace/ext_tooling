@@ -24,7 +24,7 @@ A repository named `ext_<name>` is checked out or mounted as a folder named `<na
 <add-on>/
 ├── __init__.py               METADATA and the common.registration bootstrap
 ├── blender_manifest.toml
-├── ext.toml                  tooling config: banner, year, crates, platforms, includes
+├── ext.toml                  tooling config: banner, year, crates, platforms, include, pre_build
 ├── AGENTS.md
 ├── CLAUDE.md                 imports AGENTS.md
 ├── CHANGELOG.md              user-facing, shipped in the extension zip
@@ -54,7 +54,8 @@ Run these from the repository root.
 | Update the shared configs | `python tooling/sync.py [--check]` |
 | Format | `python tooling/format.py [--check \| --diff] [--only <steps>] [paths…]` |
 | Run every check | `python tooling/check.py` |
-| Build the native module | `python tooling/build_native.py` |
+| Build the native modules for this machine | `python tooling/build_native.py [--platform <name>]` |
+| Build the extension zips into `dist/` | `python tooling/package.py [--platform <name>] [--combined]` |
 | Release | `python tooling/release.py [patch \| minor \| major \| X.Y.Z] [--dry-run] [--yes] [--push]` |
 
 `check.py` runs:
