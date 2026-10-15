@@ -52,7 +52,7 @@ Run these from the repository root.
 |---|---|
 | Create `.venv` (Python 3.12 or newer) and install the dev dependencies (optionally the commit-message hook) | `python tooling/bootstrap.py` |
 | Update the shared configs | `python tooling/sync.py [--check]` |
-| Format | `python tooling/format.py [--check \| --diff] [paths…]` |
+| Format | `python tooling/format.py [--check \| --diff] [--only <steps>] [paths…]` |
 | Run every check | `python tooling/check.py` |
 | Build the native module | `python tooling/build_native.py` |
 | Release | `python tooling/release.py [patch \| minor \| major \| X.Y.Z] [--dry-run] [--yes] [--push]` |
@@ -97,15 +97,17 @@ Ignore rules for one repository go in a `.gitignore` inside the folder they appl
 - **Line width** is 120 columns. Don't wrap lines that fit.
 - **Indentation** is 4 spaces in every file type. The shared `.editorconfig` also sets LF line endings, a final newline and no trailing whitespace.
 - **Quotes** are double quotes, including dictionary keys and Blender enum values (`{"FINISHED"}`). A string switches to single quotes only when it contains a double quote.
-- **Banner header.** Every `.py`, `.rs`, `.js` and `.sh` file starts with the repository's ASCII banner, tagline and copyright line, ending in `~~~`, then two blank lines.
+- **Banner header.** Every `.py`, `.rs`, `.js` and `.sh` file starts with the repository's ASCII banner, a `<name>: <tagline>` line and the copyright line, ending in `~~~`. Two blank lines follow it, or one in Rust, where rustfmt allows no more.
   - `format.py` inserts and checks it from `ext.toml`, so don't hand-edit it.
   - The copyright year is the year the file was created. The check leaves an existing year alone.
 
 ### Blank Lines
 
-- **Two blank lines** after the import block, and around every top-level function and class.
+- **Two blank lines** after the import block, and around every top-level function and class. An `if` or `try` holding only imports, such as `if TYPE_CHECKING:`, is part of the import block.
 - **Constants:** consecutive top-level constants are separated by one blank line, or none when they belong together. Never two.
 - **One blank line** between class members: class variables, methods and nested classes. A blank line never separates a decorator or a comment from the definition it belongs to.
+  - One-line stub definitions such as `def width(self) -> int: ...` can stay grouped with no blank lines between them, as in a protocol.
+- **No blank line** above the first statement of a block, including `elif`.
 - **Before a `return`:** one blank line goes before every `return` that isn't the first statement in its block. That applies equally to a function's final `return` and to an early `return` inside a guard:
 
   ```python
