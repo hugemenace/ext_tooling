@@ -1,0 +1,40 @@
+# Extension Tooling
+
+The shared tooling for Huge Menace's Blender extension repositories: formatting, checks, native builds, packaging, releases and CI. Every other `ext_` repository mounts it as its `tooling/` submodule, so a change here reaches all of them.
+
+The shared conventions in `agents/conventions.md` apply here too. Read them before changing anything:
+
+@agents/conventions.md
+
+
+## Layout
+
+```
+ext_tooling/
+├── <command>.py                  one script per command, a thin CLI over lib/
+├── lib/                          the logic the commands share
+│   ├── formatting/               one module per format.py step
+│   └── smoke_blender.py          runs inside Blender, for the smoke test
+├── configs/                      files sync.py copies as they are
+├── templates/                    files sync.py renders or seeds, and the README template
+├── agents/conventions.md         the shared conventions
+├── .github/workflows/ci.yml      the shared CI workflow every repository calls
+├── pyrightconfig.base.json       the type-checking base every repository extends
+├── ruff.base.toml                the ruff base every repository extends
+├── requirements-dev.txt          the pinned dev dependencies for every repository
+├── ext.toml                      name, tagline, year and banner (there is no manifest)
+└── tests/                        pytest, one file per command or formatting step
+```
+
+
+## Rules for This Repository
+
+- **Commands run from the root**, without `tooling/`: `python check.py`, `python format.py`.
+- **Standard library only.** The scripts run before `.venv` exists, and in CI on a bare Python. Never import a third-party package from a script or from `lib/`. Only `lib/smoke_blender.py` imports `bpy`, and it only runs inside Blender.
+- **Scripts stay thin.** Argument parsing and printing go in the script, and the logic goes in `lib/` or in plain functions the tests can call.
+- **Exit codes** come from `lib/exit_codes.py`: `SUCCESS`, `FAILURE` for a failed check or build, `USAGE_ERROR` for bad arguments or setup.
+- **Errors** are raised as the module's own exception type and printed by `main` as `<script>: <message>` on stderr, with no traceback.
+- **Tests** build throwaway projects and git repositories in `tmp_path`, and never change this repository. Tests that need Blender run only when `BLENDER_MIN` is set, and skip otherwise. Downloads aren't tested in pytest: check them by hand.
+- **Shared files.** A change under `configs/` or `templates/` changes every repository the next time it moves its submodule and runs `sync.py`. A change to `pyrightconfig.base.json`, `ruff.base.toml` or `requirements-dev.txt` can turn their checks red. Run the checks in each affected repository before releasing such a change.
+- **The CI workflow** is called at `@v1` by every repository, so a release changes their CI at once. A change to its inputs, secrets or required setup is a breaking change: it needs a `!` commit and a new major version tag.
+- **Major version tag.** `release.py` moves `v1` when it releases this repository. Never move or delete it by hand.

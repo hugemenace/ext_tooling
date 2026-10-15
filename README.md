@@ -1,0 +1,111 @@
+# Extension Tooling
+
+Shared formatting, checks and release tooling for Huge Menace's Blender extensions
+
+Every Huge Menace extension repository mounts this one as its `tooling/` submodule. It keeps the add-ons and the code they share on one code style, one set of checks and one release process. Its scripts are for developers. Nothing in it ships inside an extension.
+
+## Features
+
+- **Formatting:** `format.py` applies the shared code style: import order, blank lines, banner headers, line length and quotes.
+- **Checks:** `check.py` runs ruff, basedpyright in strict mode, pytest, Rust's fmt, clippy and tests, a version check, and a smoke test in both the minimum and the latest Blender.
+- **Smoke test:** each zip is installed into a throwaway Blender profile and enabled and disabled twice, and preferences must survive a restart.
+- **Native modules:** `build_native.py` builds Rust crates with maturin for each of Blender's platforms.
+- **Packaging:** `package.py` builds one zip per platform and validates each with Blender.
+- **Releases:** `release.py` works out the version from conventional commits, writes the user-facing changelog, stamps every version number, then commits and tags.
+- **Shared configs:** `sync.py` keeps editor, git, Rust, license and GitHub files identical in every repository.
+- **CI:** one reusable GitHub Actions workflow checks every push and pull request, and builds and publishes releases.
+- **Conventions:** [agents/conventions.md](agents/conventions.md) sets the style, naming, architecture and commit rules for people and coding agents.
+
+## Requirements
+
+- Python 3.12 or newer, and git.
+- Rust, for repositories with a native module. `bootstrap.py` installs maturin.
+- Blender 4.5.0 and the latest Blender release, for packaging and the smoke test.
+
+## Using It
+
+The repositories that use it are [ext_relay](https://github.com/hugemenace/ext_relay), [ext_select_pro](https://github.com/hugemenace/ext_select_pro), [ext_uven](https://github.com/hugemenace/ext_uven), [ext_common](https://github.com/hugemenace/ext_common) and [ext_predict_pro](https://github.com/hugemenace/ext_predict_pro).
+
+### Adding It to a Repository
+
+1. Mount it as `tooling/`:
+
+   ```
+   git submodule add https://github.com/hugemenace/ext_tooling.git tooling
+   ```
+
+2. Add an `ext.toml` at the repository root:
+
+   | Key | Meaning |
+   |---|---|
+   | `year` | The year the project started, for the copyright lines |
+   | `banner` | The ASCII banner at the top of every source file |
+   | `crates` | Folders holding a Rust crate to build as the native module |
+   | `platforms` | The Blender platforms to build for, such as `linux-x64` and `windows-x64`. Leave it out for an extension with no native module |
+   | `include` | Patterns for the tracked files that go in the extension zip. They must cover `blender_manifest.toml` and `__init__.py` |
+   | `pre_build` | A Python script to run before each native build |
+   | `name`, `tagline` | Only for a repository without a `blender_manifest.toml`. An extension takes them from its manifest |
+
+3. Run `python tooling/sync.py` to copy in the shared configs and the CI workflow, then `python tooling/bootstrap.py --hook` to set up `.venv`.
+
+### Commands
+
+Run them from the repository root.
+
+| Task | Command |
+|---|---|
+| Set up `.venv`; `--hook` adds the commit-message hook | `python tooling/bootstrap.py [--hook]` |
+| Update the shared configs | `python tooling/sync.py [--check]` |
+| Format | `python tooling/format.py [--check \| --diff] [paths…]` |
+| Run every check | `python tooling/check.py [--only <checks> \| --skip <checks>]` |
+| Build the native modules for this machine | `python tooling/build_native.py` |
+| Build the extension zips into `dist/` | `python tooling/package.py [--platform <name>]` |
+| Release | `python tooling/release.py [patch \| minor \| major \| X.Y.Z] [--dry-run]` |
+
+Each script's `--help` lists the rest of its options. The smoke test and packaging find Blender through the `BLENDER_MIN` and `BLENDER_LATEST` environment variables. On Linux, `python tooling/install_blender.py --into <folder>` downloads both builds and prints those variables.
+
+### CI
+
+`sync.py` writes `.github/workflows/ci.yml`, which calls this repository's shared workflow at the `v1` tag:
+
+- every push to `main` and every pull request runs `check.py` on Linux;
+- pushing a `vX.Y.Z` tag builds every platform, runs the checks, packages and validates the zips, and publishes a GitHub release with that version's changelog section as its notes;
+- running the workflow by hand with a version and a rev number publishes a `vX.Y.Z-revN` prerelease.
+
+CI reads two repository secrets, `HM_APP_ID` and `HM_APP_PRIVATE_KEY`, the ID and private key of a GitHub App with access to the repositories. It uses them to check out private submodules and, after a stable release, to tell the extension repository to rebuild. Pull requests from forks get no secrets and use the workflow's own token.
+
+### Updating
+
+A new release of this repository reaches the others when they move their submodule to its tag and run `python tooling/sync.py`. Releases within one major version keep the workflow, commands and `ext.toml` working unchanged.
+
+## Reporting Issues
+
+Report bugs and request features on the [issue tracker](https://github.com/hugemenace/ext_tooling/issues). For a bug, include the command you ran, its output, and your operating system.
+
+## Development
+
+```
+git clone https://github.com/hugemenace/ext_tooling.git
+cd ext_tooling
+python bootstrap.py --hook
+python check.py
+```
+
+- Here the scripts are at the repository root, so the commands drop `tooling/`.
+- `bootstrap.py` needs Python 3.12 or newer. It creates `.venv` with the development dependencies, and `--hook` installs a hook that checks commit messages.
+- `check.py` runs every check a release needs.
+
+## Contributing
+
+Contributions are welcome. Before changing code, read [AGENTS.md](AGENTS.md) for how this repository fits together, and [agents/conventions.md](agents/conventions.md) for the style, naming and commit conventions every Huge Menace repository follows. Both apply to people and coding agents alike.
+
+- Open an issue to discuss anything large before starting on it.
+- Keep each pull request to one change. Its title is a conventional commit, such as `fix: keep the selection after undo`.
+
+## Supporting Huge Menace
+
+Extension Tooling is free and open source. If it saves you time, you can support its development on [Patreon](https://www.patreon.com/hugemenace).
+
+## License
+
+Extension Tooling is free software, licensed under the GNU General Public License, version 3 or later. See [LICENSE](LICENSE) and [gpl-3.0.txt](gpl-3.0.txt).
