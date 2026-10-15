@@ -18,6 +18,7 @@ import argparse
 import subprocess
 
 from pathlib import Path
+from lib.blender import MINIMUM
 from dataclasses import dataclass
 from lib.exit_codes import SUCCESS, FAILURE, USAGE_ERROR
 from lib.project import Project, ProjectError, load_project
@@ -152,7 +153,8 @@ def main() -> int:
     blender = os.environ.get("BLENDER_MIN")
 
     if not arguments.no_validate and not blender:
-        print("package: set BLENDER_MIN to Blender 4.5.0 to validate the zips, or pass --no-validate", file=sys.stderr)
+        message = f"set BLENDER_MIN to Blender {MINIMUM} to validate the zips, or pass --no-validate"
+        print(f"package: {message}", file=sys.stderr)
 
         return USAGE_ERROR
 

@@ -18,6 +18,7 @@ import subprocess
 
 from pathlib import Path
 from typing import Callable
+from lib.blender import MINIMUM
 from dataclasses import dataclass
 from lib.changelog import latest_version
 from lib.commits import latest_stable_tag
@@ -33,7 +34,7 @@ from lib.versions import (
 )
 
 
-BLENDERS = {"BLENDER_MIN": "Blender 4.5.0", "BLENDER_LATEST": "the latest Blender release"}
+BLENDERS = {"BLENDER_MIN": f"Blender {MINIMUM}", "BLENDER_LATEST": "the latest Blender release"}
 LABELS = {"pass": "pass", "fail": "FAIL", "skip": "skip"}
 
 # pytest's exit code when it finds no tests, which isn't a failure here.
