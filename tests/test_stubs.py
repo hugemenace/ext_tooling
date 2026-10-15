@@ -1,3 +1,14 @@
+# ████████╗ ██████╗  ██████╗ ██╗     ██╗███╗   ██╗ ██████╗
+# ╚══██╔══╝██╔═══██╗██╔═══██╗██║     ██║████╗  ██║██╔════╝
+#    ██║   ██║   ██║██║   ██║██║     ██║██╔██╗ ██║██║  ███╗
+#    ██║   ██║   ██║██║   ██║██║     ██║██║╚██╗██║██║   ██║
+#    ██║   ╚██████╔╝╚██████╔╝███████╗██║██║ ╚████║╚██████╔╝
+#    ╚═╝    ╚═════╝  ╚═════╝ ╚══════╝╚═╝╚═╝  ╚═══╝ ╚═════╝
+# Extension Tooling: Shared formatting, checks and release tooling for Huge Menace's Blender extensions
+# Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
+# ~~~
+
+
 from lib.stubs import patch_context_properties
 
 

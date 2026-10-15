@@ -1,10 +1,22 @@
+# ████████╗ ██████╗  ██████╗ ██╗     ██╗███╗   ██╗ ██████╗
+# ╚══██╔══╝██╔═══██╗██╔═══██╗██║     ██║████╗  ██║██╔════╝
+#    ██║   ██║   ██║██║   ██║██║     ██║██╔██╗ ██║██║  ███╗
+#    ██║   ██║   ██║██║   ██║██║     ██║██║╚██╗██║██║   ██║
+#    ██║   ╚██████╔╝╚██████╔╝███████╗██║██║ ╚████║╚██████╔╝
+#    ╚═╝    ╚═════╝  ╚═════╝ ╚══════╝╚═╝╚═╝  ╚═══╝ ╚═════╝
+# Extension Tooling: Shared formatting, checks and release tooling for Huge Menace's Blender extensions
+# Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
+# ~~~
+
+
 import re
 
 from pathlib import Path
 
 
 CONTEXT_CLASS = re.compile(r"^class Context\(.*?(?=^class |\Z)", re.MULTILINE | re.DOTALL)
-STUB_GLOBS = ("lib/python*/site-packages/bpy-stubs/types/__init__.pyi", "Lib/site-packages/bpy-stubs/types/__init__.pyi")
+STUB_PATH = "site-packages/bpy-stubs/types/__init__.pyi"
+STUB_GLOBS = (f"lib/python*/{STUB_PATH}", f"Lib/{STUB_PATH}")
 
 
 def find_types_stub(venv: Path) -> Path | None:

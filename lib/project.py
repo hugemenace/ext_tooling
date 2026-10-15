@@ -1,3 +1,14 @@
+# ████████╗ ██████╗  ██████╗ ██╗     ██╗███╗   ██╗ ██████╗
+# ╚══██╔══╝██╔═══██╗██╔═══██╗██║     ██║████╗  ██║██╔════╝
+#    ██║   ██║   ██║██║   ██║██║     ██║██╔██╗ ██║██║  ███╗
+#    ██║   ██║   ██║██║   ██║██║     ██║██║╚██╗██║██║   ██║
+#    ██║   ╚██████╔╝╚██████╔╝███████╗██║██║ ╚████║╚██████╔╝
+#    ╚═╝    ╚═════╝  ╚═════╝ ╚══════╝╚═╝╚═╝  ╚═══╝ ╚═════╝
+# Extension Tooling: Shared formatting, checks and release tooling for Huge Menace's Blender extensions
+# Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
+# ~~~
+
+
 import os
 import sys
 import tomllib
@@ -25,6 +36,7 @@ class Project:
     name: str
     tagline: str
     year: int
+    banner: str
     crates: tuple[str, ...]
 
     @property
@@ -64,6 +76,7 @@ def load_project(start: Path | None = None) -> Project:
         name=name,
         tagline=tagline,
         year=_required(config, "year", int),
+        banner=_required(config, "banner", str),
         crates=_string_tuple(config, "crates"),
     )
 
