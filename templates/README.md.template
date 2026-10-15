@@ -1,0 +1,98 @@
+<!--
+The README template for every Huge Menace extension repository. sync.py doesn't copy it, so write each README by hand from it:
+
+- Keep the sections below, in this order, with these headings.
+- Replace {name}, {tagline}, {id} and {repository}: the manifest's name, tagline and ID, and the repository's name, such as ext_relay.
+- Sections marked "Add-ons only" are left out of the shared repositories (ext_tooling, ext_common, ext_predict_pro). Those say instead which repositories use them, and how, under "Using It".
+- Replace every comment like this one, and delete this one.
+- Write for users first. Links point to public pages only.
+-->
+
+# {name}
+
+{tagline}
+
+<!-- One or two short paragraphs: what it does, and who it's for. An add-on follows them with a screenshot or short GIF. -->
+
+## Features
+
+<!-- The main features as a short list, one line each, in the words a user would search for. -->
+
+## Requirements
+
+- Blender 4.5 LTS or newer.
+<!-- Add-ons with a native module: "Windows (x64, Arm), macOS (Apple silicon, Intel) or Linux (x64)", from ext.toml's platforms. -->
+
+## Installation
+
+<!-- Add-ons only. -->
+
+### From the Huge Menace Extension Repository
+
+This is the recommended way to install, because Blender then keeps {name} up to date.
+
+1. In Blender, open **Edit › Preferences › Get Extensions**.
+2. Open the **Repositories** menu at the top right, choose **+ › Add Remote Repository**, and enter:
+
+   ```
+   https://blender-repo.hugemenace.co/index.json
+   ```
+
+3. Search for **{name}** and select **Install**.
+
+[extensions.hugemenace.co](https://extensions.hugemenace.co) has the same steps with screenshots, and lists every Huge Menace extension.
+
+### Offline, from GitHub Releases
+
+1. Download `{id}-<version>-<platform>.zip` for your platform from the [latest release](https://github.com/hugemenace/{repository}/releases/latest).
+2. In Blender, open **Edit › Preferences › Get Extensions**, open the menu at the top right, and choose **Install from Disk**.
+3. Select the zip you downloaded.
+
+Blender doesn't update an extension installed from disk. Install the next release the same way, or switch to the extension repository.
+
+### Your Settings
+
+{name} saves its preferences to `{id}_preferences.json` in Blender's config folder, and restores them when it is installed again. Settings carry over when you reinstall, update, or move between the two install methods.
+
+## Using It
+
+<!-- Add-ons: where to find it in Blender (menus, panels, shortcuts), then the main workflows, briefly. Link to longer documentation if there is any.
+     Shared repositories: which repositories use it, where it is mounted (common/, predict_pro/, tooling/), and how to add it to a new one. -->
+
+## Reporting Issues
+
+Report bugs and request features on the [issue tracker](https://github.com/hugemenace/{repository}/issues). For a bug, include your Blender version, operating system and the steps that cause it.
+
+## Development
+
+```
+git clone --recursive https://github.com/hugemenace/{repository}.git
+cd {repository}
+python tooling/bootstrap.py --hook
+python tooling/check.py
+```
+
+<!-- ext_tooling: no submodules, and the scripts are at the root, so `git clone` and `python bootstrap.py --hook`. -->
+
+- `--recursive` checks out the submodules: `tooling/`, the shared tooling, and `common/`, the shared add-on code. In a clone made without it, run `git submodule update --init`.
+- `bootstrap.py` needs Python 3.12 or newer. It creates `.venv` with the development dependencies, and `--hook` installs a hook that checks commit messages.
+- `check.py` runs every check a release needs. The smoke test needs `BLENDER_MIN` and `BLENDER_LATEST` set to Blender 4.5.0 and the latest release. Leave it out with `--skip smoke`.
+
+<!-- Add-ons with a native module: building it needs Rust, and `python tooling/build_native.py` builds it for this machine. -->
+<!-- Add-ons only: -->
+To try your changes in Blender, link the repository into Blender's `extensions/user_default/` folder as `{id}`, then enable it in **Preferences › Add-ons**.
+
+## Contributing
+
+Contributions are welcome. Before changing code, read [AGENTS.md](AGENTS.md) for how this repository fits together, and [tooling/agents/conventions.md](https://github.com/hugemenace/ext_tooling/blob/main/agents/conventions.md) for the style, naming and commit conventions every Huge Menace repository follows. Both apply to people and coding agents alike.
+
+- Open an issue to discuss anything large before starting on it.
+- Keep each pull request to one change. Its title is a conventional commit, such as `fix: keep the selection after undo`.
+
+## Supporting Huge Menace
+
+{name} is free and open source. If it saves you time, you can support its development on [Patreon](https://www.patreon.com/hugemenace).
+
+## License
+
+{name} is free software, licensed under the GNU General Public License, version 3 or later. See [LICENSE](LICENSE) and [gpl-3.0.txt](gpl-3.0.txt).
