@@ -9,6 +9,7 @@
 # ~~~
 
 
+import os
 import sys
 import argparse
 import subprocess
@@ -38,6 +39,23 @@ def python_version(python: str) -> tuple[int, int]:
     return int(major), int(minor)
 
 
+def install_hook(project: Project) -> Path:
+    hooks = subprocess.run(
+        ["git", "rev-parse", "--git-path", "hooks"],
+        cwd=project.root,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    hook = project.root / hooks / "commit-msg"
+    python = project.venv_executable("python").relative_to(project.root).as_posix()
+    hook.parent.mkdir(parents=True, exist_ok=True)
+    hook.write_text(f'#!/bin/sh\nexec {python} "{project.tooling_path}/commit_msg.py" "$1"\n', encoding="utf-8")
+    os.chmod(hook, 0o755)
+
+    return hook
+
+
 def bootstrap(project: Project, python: str, recreate: bool) -> None:
     if (project.root / ".gitmodules").is_file():
         run(["git", "submodule", "update", "--init", "--recursive"], project.root)
@@ -58,6 +76,7 @@ def _parse_arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Set up the development environment in .venv.")
     parser.add_argument("--python", default=sys.executable, help="The interpreter to create .venv with.")
     parser.add_argument("--recreate", action="store_true", help="Delete and recreate .venv.")
+    parser.add_argument("--hook", action="store_true", help="Install the commit-msg hook that checks commit messages.")
 
     return parser.parse_args()
 
@@ -86,6 +105,9 @@ def main() -> int:
         print(f"bootstrap: command failed with exit code {error.returncode}", file=sys.stderr)
 
         return 1
+
+    if arguments.hook:
+        print(f"Installed {install_hook(project)}")
 
     print(f"Ready: {project.root / '.venv'} is set up.")
 
