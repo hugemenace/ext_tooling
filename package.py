@@ -1,0 +1,176 @@
+# ████████╗ ██████╗  ██████╗ ██╗     ██╗███╗   ██╗ ██████╗
+# ╚══██╔══╝██╔═══██╗██╔═══██╗██║     ██║████╗  ██║██╔════╝
+#    ██║   ██║   ██║██║   ██║██║     ██║██╔██╗ ██║██║  ███╗
+#    ██║   ██║   ██║██║   ██║██║     ██║██║╚██╗██║██║   ██║
+#    ██║   ╚██████╔╝╚██████╔╝███████╗██║██║ ╚████║╚██████╔╝
+#    ╚═╝    ╚═════╝  ╚═════╝ ╚══════╝╚═╝╚═╝  ╚═══╝ ╚═════╝
+# Extension Tooling: Shared formatting, checks and release tooling for Huge Menace's Blender extensions
+# Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
+# ~~~
+
+
+import os
+import sys
+import time
+import zipfile
+import argparse
+import subprocess
+
+from pathlib import Path
+from dataclasses import dataclass
+from lib.project import Project, ProjectError, load_project
+from lib.versions import Version, VersionError, parse_version
+from lib.packaging import zip_name, is_included, packaged_init, packaged_manifest
+from lib.native import Platform, native_crates, platform_named, project_platforms
+
+
+MANIFEST = "blender_manifest.toml"
+INIT = "__init__.py"
+
+
+class PackageError(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class Build:
+    version: Version
+    rev: int | None
+    commit_hash: str
+    date_time: tuple[int, int, int, int, int, int]
+
+
+def package(project: Project, platforms: list[Platform], build: Build, output: Path) -> Path:
+    if project.extension_id is None:
+        raise PackageError(f"Only an extension can be packaged, and {project.root.name} has no {MANIFEST}")
+
+    files = [path for path in tracked_files(project.root) if is_included(path, project.include)]
+
+    if MANIFEST not in files or INIT not in files:
+        raise PackageError(f"The include list in ext.toml must cover {MANIFEST} and {INIT}")
+
+    contents: dict[str, bytes] = {path: (project.root / path).read_bytes() for path in files}
+    contents.update(_binaries(project, platforms))
+    manifest = contents[MANIFEST].decode("utf-8")
+    init = contents[INIT].decode("utf-8")
+    contents[MANIFEST] = packaged_manifest(manifest, build.version, platforms).encode("utf-8")
+    contents[INIT] = packaged_init(init, build.version, build.commit_hash, build.rev).encode("utf-8")
+    target = platforms[0] if len(platforms) == 1 else None
+    path = output / zip_name(project.extension_id, build.version, build.rev, target)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.unlink(missing_ok=True)
+
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+        for name in sorted(contents):
+            info = zipfile.ZipInfo(name, build.date_time)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            archive.writestr(info, contents[name])
+
+    return path
+
+
+def tracked_files(root: Path) -> list[str]:
+    output = _git(root, "ls-files", "--recurse-submodules", "-z")
+
+    return [path for path in output.split("\0") if path and (root / path).is_file()]
+
+
+def validate(path: Path, blender: str) -> None:
+    result = subprocess.run([blender, "--command", "extension", "validate", str(path)], capture_output=True, text=True)
+
+    if result.returncode != 0:
+        raise PackageError(f"Blender rejected {path.name}:\n{result.stdout}{result.stderr}")
+
+
+def current_build(project: Project, version: str | None, rev: int | None) -> Build:
+    commit_time = int(_git(project.root, "log", "-1", "--format=%ct").strip())
+    date_time = time.gmtime(max(commit_time, 315532800))[:6]
+    source_version = version or _manifest_version(project)
+
+    return Build(parse_version(source_version), rev, _git(project.root, "rev-parse", "HEAD").strip(), date_time)
+
+
+def _binaries(project: Project, platforms: list[Platform]) -> dict[str, bytes]:
+    binaries: dict[str, bytes] = {}
+
+    for crate in native_crates(project):
+        for target in platforms:
+            binary = crate / target.binary_name
+
+            if not binary.is_file():
+                relative = binary.relative_to(project.root).as_posix()
+
+                raise PackageError(f"{relative} is missing; build it with build_native.py or download it from CI")
+
+            binaries[binary.relative_to(project.root).as_posix()] = binary.read_bytes()
+
+    return binaries
+
+
+def _manifest_version(project: Project) -> str:
+    for line in (project.root / MANIFEST).read_text(encoding="utf-8").splitlines():
+        if line.startswith("version"):
+            return line.split("=", 1)[1].strip().strip('"')
+
+    raise PackageError(f"{MANIFEST} has no version")
+
+
+def _git(root: Path, *arguments: str) -> str:
+    return subprocess.run(["git", *arguments], cwd=root, check=True, capture_output=True, text=True).stdout
+
+
+def _parse_arguments() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Build the extension's zips into dist/, one per platform.")
+    parser.add_argument("--platform", action="append", help="Only this platform. Repeat for several.")
+    parser.add_argument("--version", help="A prerelease version to stamp into the zips. Needs --rev.")
+    parser.add_argument("--rev", type=int, help="The prerelease number. Needs --version.")
+    parser.add_argument("--combined", action="store_true", help="Also write one all-platform zip for storefronts.")
+    parser.add_argument("--no-validate", action="store_true", help="Skip Blender's validation of each zip.")
+
+    return parser.parse_args()
+
+
+def main() -> int:
+    arguments = _parse_arguments()
+
+    if (arguments.version is None) != (arguments.rev is None):
+        print("package: a prerelease needs both --version and --rev", file=sys.stderr)
+
+        return 2
+
+    blender = os.environ.get("BLENDER_MIN")
+
+    if not arguments.no_validate and not blender:
+        print("package: set BLENDER_MIN to Blender 4.5.0 to validate the zips, or pass --no-validate", file=sys.stderr)
+
+        return 2
+
+    try:
+        project = load_project()
+        build = current_build(project, arguments.version, arguments.rev)
+        every_platform = project_platforms(project)
+        chosen = [platform_named(name) for name in arguments.platform] if arguments.platform else every_platform
+        output = project.root / "dist"
+        groups: list[tuple[list[Platform], Path]] = [([target], output) for target in chosen] or [([], output)]
+
+        if arguments.combined and len(every_platform) > 1:
+            groups.append((every_platform, output / "storefront"))
+
+        for platforms, directory in groups:
+            path = package(project, platforms, build, directory)
+
+            if blender and not arguments.no_validate:
+                validate(path, blender)
+
+            print(path.relative_to(project.root).as_posix())
+    except (ProjectError, PackageError, VersionError) as error:
+        print(f"package: {error}", file=sys.stderr)
+
+        return 1
+
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

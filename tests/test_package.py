@@ -1,0 +1,124 @@
+# ████████╗ ██████╗  ██████╗ ██╗     ██╗███╗   ██╗ ██████╗
+# ╚══██╔══╝██╔═══██╗██╔═══██╗██║     ██║████╗  ██║██╔════╝
+#    ██║   ██║   ██║██║   ██║██║     ██║██╔██╗ ██║██║  ███╗
+#    ██║   ██║   ██║██║   ██║██║     ██║██║╚██╗██║██║   ██║
+#    ██║   ╚██████╔╝╚██████╔╝███████╗██║██║ ╚████║╚██████╔╝
+#    ╚═╝    ╚═════╝  ╚═════╝ ╚══════╝╚═╝╚═╝  ╚═══╝ ╚═════╝
+# Extension Tooling: Shared formatting, checks and release tooling for Huge Menace's Blender extensions
+# Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
+# ~~~
+
+
+import pytest
+import zipfile
+import subprocess
+
+from pathlib import Path
+from sync import write_text
+from lib.versions import Version
+from lib.project import load_project
+from package import Build, PackageError, package
+from lib.native import PLATFORMS, binary_member, native_crates
+from lib.packaging import zip_name, is_included, packaged_init, packaged_manifest
+
+
+LINUX = PLATFORMS["linux-x64"]
+WINDOWS = PLATFORMS["windows-x64"]
+MANIFEST = 'id = "demo"\nversion = "1.0.0"\nname = "Demo"\ntagline = "A demo"\n\n[permissions]\n'
+INIT = 'METADATA = {\n    "version": (1, 0, 0),\n    "hash": None,\n    "rev": None,\n}\n'
+BUILD = Build(Version(1, 2, 0), 3, "abc123", (2026, 11, 2, 0, 0, 0))
+
+
+def git(root: Path, *arguments: str) -> None:
+    subprocess.run(["git", *arguments], cwd=root, check=True, capture_output=True)
+
+
+@pytest.fixture
+def extension(tmp_path: Path) -> Path:
+    include = '["__init__.py", "blender_manifest.toml", "modules/**", "native/__init__.py", "CHANGELOG.md"]'
+    write_text(tmp_path / "ext.toml", f'year = 2026\nbanner = "DEMO"\ncrates = ["native"]\ninclude = {include}\n')
+    write_text(tmp_path / "blender_manifest.toml", MANIFEST)
+    write_text(tmp_path / "__init__.py", INIT)
+    write_text(tmp_path / "CHANGELOG.md", "# Changelog\n")
+    write_text(tmp_path / "modules" / "core" / "engine.py", "X = 1\n")
+    write_text(tmp_path / "modules" / "tooling" / "skip.py", "X = 1\n")
+    write_text(tmp_path / "native" / "__init__.py", "\n")
+    write_text(tmp_path / "native" / "Cargo.toml", '[package]\nname = "demo"\nversion = "1.0.0"\n')
+    write_text(tmp_path / "native" / "src" / "lib.rs", "\n")
+    write_text(tmp_path / "tests" / "test_engine.py", "\n")
+    git(tmp_path, "init", "--quiet")
+    git(tmp_path, "add", "--all")
+    (tmp_path / "native" / LINUX.binary_name).write_bytes(b"linux binary")
+
+    return tmp_path
+
+
+def test_include_patterns_and_exclusions() -> None:
+    patterns = ("__init__.py", "modules/**", "*.md")
+
+    assert is_included("modules/core/engine.py", patterns)
+    assert is_included("CHANGELOG.md", patterns)
+    assert not is_included("tests/test_engine.py", patterns)
+    assert not is_included("modules/tooling/skip.py", patterns)
+    assert not is_included("modules/core/__pycache__/engine.pyc", patterns)
+
+
+def test_zip_names_follow_blenders_split_platform_format() -> None:
+    assert zip_name("select_pro", Version(2, 0, 0), None, LINUX) == "select_pro-2.0.0-linux_x64.zip"
+    assert zip_name("select_pro", Version(2, 0, 0), 4, WINDOWS) == "select_pro-2.0.0-rev4-windows_x64.zip"
+    assert zip_name("relay", Version(1, 0, 0), None, None) == "relay-1.0.0.zip"
+
+
+def test_manifest_gets_the_version_and_one_platform() -> None:
+    packaged = packaged_manifest(MANIFEST, Version(1, 2, 0), [LINUX])
+
+    assert 'version = "1.2.0"\nplatforms = ["linux-x64"]\n' in packaged
+    assert packaged.count("platforms") == 1
+
+    replaced = packaged_manifest(packaged, Version(1, 2, 0), [LINUX, WINDOWS])
+
+    assert 'platforms = ["linux-x64", "windows-x64"]\n' in replaced
+    assert replaced.count("platforms") == 1
+
+
+def test_pure_python_manifest_has_no_platforms() -> None:
+    assert "platforms" not in packaged_manifest(MANIFEST, Version(1, 2, 0), [])
+
+
+def test_metadata_gets_the_version_hash_and_rev() -> None:
+    packaged = packaged_init(INIT, Version(1, 2, 0), "abc123", 3)
+
+    assert packaged == 'METADATA = {\n    "version": (1, 2, 0),\n    "hash": "abc123",\n    "rev": 3,\n}\n'
+
+
+def test_package_writes_only_included_files_and_the_platform_binary(extension: Path) -> None:
+    path = package(load_project(extension), [LINUX], BUILD, extension / "dist")
+
+    assert path.name == "demo-1.2.0-rev3-linux_x64.zip"
+
+    with zipfile.ZipFile(path) as archive:
+        assert sorted(archive.namelist()) == [
+            "CHANGELOG.md", "__init__.py", "blender_manifest.toml", "modules/core/engine.py", "native/__init__.py",
+            "native/_native-linux-x64.so",
+        ]
+        assert 'platforms = ["linux-x64"]' in archive.read("blender_manifest.toml").decode()
+        assert archive.getinfo("__init__.py").date_time == (2026, 11, 2, 0, 0, 0)
+
+
+def test_missing_binary_stops_the_package(extension: Path) -> None:
+    with pytest.raises(PackageError, match="_native-windows-x64.pyd is missing"):
+        package(load_project(extension), [WINDOWS], BUILD, extension / "dist")
+
+
+def test_submodule_crates_are_found_through_their_ext_toml(extension: Path) -> None:
+    write_text(extension / ".gitmodules", '[submodule "predict_pro"]\n\tpath = predict_pro\n\turl = https://x\n')
+    config = 'name = "P"\ntagline = "P"\nyear = 2025\nbanner = "P"\ncrates = ["native"]\n'
+    write_text(extension / "predict_pro" / "ext.toml", config)
+
+    assert native_crates(load_project(extension)) == [extension / "native", extension / "predict_pro" / "native"]
+
+
+def test_wheel_member_names_are_recognised() -> None:
+    assert binary_member(["uven_native/_native.abi3.so", "uven_native/__init__.py"]) == "uven_native/_native.abi3.so"
+    assert binary_member(["demo/_native.cp311-win_amd64.pyd"]) == "demo/_native.cp311-win_amd64.pyd"
+    assert binary_member(["demo/__init__.py", "demo/_native.so", "other/_native.so"]) is None
