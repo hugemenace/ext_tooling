@@ -269,7 +269,9 @@ Groups reload after the groups before them have registered. That ordering is wha
 ### Where Things Go
 
 - **Constants** that more than one module uses belong in `config`, not in whichever module needed them first.
-- **Reusable behaviour** belongs in `lib`. Operators should read as orchestration of `lib` functions, not as copies of them.
+- **Reusable behaviour** belongs in `common` when it's generic, and in the add-on's `lib` when it's tied to the add-on's own features. Operators should read as orchestration of those functions, not as copies of them.
+  - `common` is the add-ons' standard library: poll checks, maths, geometry and the like go there even while only one add-on uses them, since others may later.
+  - Only code that plainly belongs to one add-on, such as Relay's utilities, stays in its `lib`.
 - **One vocabulary per concept, defined in one place.** Don't build a parallel table of labels, icons or values for something that already has one.
 - **Polls** return `poll_with_message(cls, context, *BUNDLE, extra_check)` from `common.polling`. That reports the first failing check's message.
   - A bundle is a named tuple of checks, such as `SELECTED_MESHES`.
