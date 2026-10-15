@@ -17,7 +17,7 @@ import subprocess
 from pathlib import Path
 from dataclasses import dataclass
 from lib.changelog import bump_for, section, with_section
-from lib.project import Project, ProjectError, load_project
+from lib.project import Project, ProjectError, load_project, submodule_paths
 from lib.commits import Commit, parse_subject, subjects_since, latest_stable_tag
 from lib.versions import (
     Version, VersionError, stamp_cargo, parse_version, stamp_manifest, stamp_metadata, stamp_cargo_lock,
@@ -73,7 +73,7 @@ def check_preconditions(project: Project, skip_checks: bool) -> None:
     if _git(project.root, "status", "--porcelain", "--untracked-files=no").strip():
         raise ReleaseError("The working tree has uncommitted changes")
 
-    for submodule in _submodule_paths(project.root):
+    for submodule in submodule_paths(project.root):
         result = subprocess.run(
             ["git", "describe", "--exact-match", "--tags", "HEAD"],
             cwd=project.root / submodule,
@@ -166,15 +166,6 @@ def _edits(project: Project, version: Version, new_section: str) -> list[Edit]:
 
 def _edit(path: Path, updated: str) -> Edit:
     return Edit(path, _read(path), updated)
-
-
-def _submodule_paths(root: Path) -> list[str]:
-    if not (root / ".gitmodules").is_file():
-        return []
-
-    output = _git(root, "config", "--file", ".gitmodules", "--get-regexp", r"\.path$")
-
-    return [line.split(" ", 1)[1] for line in output.splitlines() if line]
 
 
 def _read(path: Path) -> str:

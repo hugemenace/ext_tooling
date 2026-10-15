@@ -38,6 +38,10 @@ class Project:
     year: int
     banner: str
     crates: tuple[str, ...]
+    extension_id: str | None = None
+    platforms: tuple[str, ...] = ()
+    include: tuple[str, ...] = ()
+    pre_build: str | None = None
 
     @property
     def is_tooling(self) -> bool:
@@ -78,6 +82,10 @@ def load_project(start: Path | None = None) -> Project:
         year=_required(config, "year", int),
         banner=_required(config, "banner", str),
         crates=_string_tuple(config, "crates"),
+        extension_id=_required(manifest, "id", str) if manifest is not None else None,
+        platforms=_string_tuple(config, "platforms"),
+        include=_string_tuple(config, "include"),
+        pre_build=_optional(config, "pre_build", str, None),
     )
 
 
@@ -129,3 +137,20 @@ def _string_tuple(table: dict[str, object], key: str) -> tuple[str, ...]:
         raise ProjectError(f"'{key}' must be a list of strings")
 
     return tuple(str(value) for value in values)
+
+
+def submodule_paths(root: Path) -> list[str]:
+    gitmodules = root / ".gitmodules"
+
+    if not gitmodules.is_file():
+        return []
+
+    paths: list[str] = []
+
+    for line in gitmodules.read_text(encoding="utf-8").splitlines():
+        key, _, value = line.strip().partition("=")
+
+        if key.strip() == "path":
+            paths.append(value.strip())
+
+    return paths

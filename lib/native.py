@@ -1,0 +1,90 @@
+# ████████╗ ██████╗  ██████╗ ██╗     ██╗███╗   ██╗ ██████╗
+# ╚══██╔══╝██╔═══██╗██╔═══██╗██║     ██║████╗  ██║██╔════╝
+#    ██║   ██║   ██║██║   ██║██║     ██║██╔██╗ ██║██║  ███╗
+#    ██║   ██║   ██║██║   ██║██║     ██║██║╚██╗██║██║   ██║
+#    ██║   ╚██████╔╝╚██████╔╝███████╗██║██║ ╚████║╚██████╔╝
+#    ╚═╝    ╚═════╝  ╚═════╝ ╚══════╝╚═╝╚═╝  ╚═══╝ ╚═════╝
+# Extension Tooling: Shared formatting, checks and release tooling for Huge Menace's Blender extensions
+# Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
+# ~~~
+
+
+import sys
+import platform
+
+from pathlib import Path
+from dataclasses import dataclass
+
+from .project import Project, ProjectError, load_project, submodule_paths
+
+
+@dataclass(frozen=True)
+class Platform:
+    name: str
+    rust_target: str
+    extension: str
+
+    @property
+    def binary_name(self) -> str:
+        return f"_native-{self.name}{self.extension}"
+
+    @property
+    def zip_suffix(self) -> str:
+        return self.name.replace("-", "_")
+
+
+PLATFORMS = {
+    "linux-x64": Platform("linux-x64", "x86_64-unknown-linux-gnu", ".so"),
+    "macos-arm64": Platform("macos-arm64", "aarch64-apple-darwin", ".so"),
+    "macos-x64": Platform("macos-x64", "x86_64-apple-darwin", ".so"),
+    "windows-arm64": Platform("windows-arm64", "aarch64-pc-windows-msvc", ".pyd"),
+    "windows-x64": Platform("windows-x64", "x86_64-pc-windows-msvc", ".pyd"),
+}
+
+HOST_PLATFORMS = {
+    ("linux", "x86_64"): "linux-x64",
+    ("darwin", "arm64"): "macos-arm64",
+    ("darwin", "x86_64"): "macos-x64",
+    ("win32", "amd64"): "windows-x64",
+    ("win32", "arm64"): "windows-arm64",
+}
+
+
+def host_platform() -> Platform:
+    key = (sys.platform, platform.machine().lower())
+
+    if key not in HOST_PLATFORMS:
+        raise ProjectError(f"{sys.platform} on {platform.machine()} isn't a platform Blender extensions support")
+
+    return PLATFORMS[HOST_PLATFORMS[key]]
+
+
+def platform_named(name: str) -> Platform:
+    if name not in PLATFORMS:
+        raise ProjectError(f"Unknown platform '{name}'; Blender's are {', '.join(PLATFORMS)}")
+
+    return PLATFORMS[name]
+
+
+def project_platforms(project: Project) -> list[Platform]:
+    return [platform_named(name) for name in project.platforms]
+
+
+def native_crates(project: Project) -> list[Path]:
+    crates = [project.root / crate for crate in project.crates]
+
+    for submodule in submodule_paths(project.root):
+        directory = project.root / submodule
+
+        if directory.name == "tooling" or not (directory / "ext.toml").is_file():
+            continue
+
+        crates.extend(directory / crate for crate in load_project(directory).crates)
+
+    return crates
+
+
+def binary_member(names: list[str]) -> str | None:
+    members = [name for name in names if Path(name).name.startswith("_native") and Path(name).suffix in (".so", ".pyd")]
+
+    return members[0] if len(members) == 1 else None
