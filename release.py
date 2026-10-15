@@ -20,8 +20,8 @@ from lib.changelog import bump_for, section, with_section
 from lib.project import Project, ProjectError, load_project, submodule_paths
 from lib.commits import Commit, parse_subject, subjects_since, latest_stable_tag
 from lib.versions import (
-    Version, VersionError, stamp_cargo, parse_version, stamp_manifest, stamp_metadata, stamp_cargo_lock,
-    cargo_package_name,
+    Version, VersionError, stamp_cargo, parse_version, stamp_manifest, stamp_metadata, manifest_version,
+    stamp_cargo_lock, cargo_package_name,
 )
 
 
@@ -132,11 +132,7 @@ def _source_version(project: Project) -> Version:
     if not manifest.is_file():
         return Version(0, 0, 0)
 
-    for line in _read(manifest).splitlines():
-        if line.startswith("version"):
-            return parse_version(line.split("=", 1)[1].strip().strip('"'))
-
-    raise ReleaseError("blender_manifest.toml has no version")
+    return manifest_version(_read(manifest))
 
 
 def _edits(project: Project, version: Version, new_section: str) -> list[Edit]:

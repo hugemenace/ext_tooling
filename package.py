@@ -19,7 +19,7 @@ import subprocess
 from pathlib import Path
 from dataclasses import dataclass
 from lib.project import Project, ProjectError, load_project
-from lib.versions import Version, VersionError, parse_version
+from lib.versions import Version, VersionError, parse_version, manifest_version
 from lib.packaging import zip_name, is_included, packaged_init, packaged_manifest
 from lib.native import Platform, native_crates, platform_named, project_platforms
 
@@ -86,9 +86,9 @@ def validate(path: Path, blender: str) -> None:
 def current_build(project: Project, version: str | None, rev: int | None) -> Build:
     commit_time = int(_git(project.root, "log", "-1", "--format=%ct").strip())
     date_time = time.gmtime(max(commit_time, 315532800))[:6]
-    source_version = version or _manifest_version(project)
+    source_version = parse_version(version) if version else manifest_version(_read(project.root / MANIFEST))
 
-    return Build(parse_version(source_version), rev, _git(project.root, "rev-parse", "HEAD").strip(), date_time)
+    return Build(source_version, rev, _git(project.root, "rev-parse", "HEAD").strip(), date_time)
 
 
 def _binaries(project: Project, platforms: list[Platform]) -> dict[str, bytes]:
@@ -108,12 +108,8 @@ def _binaries(project: Project, platforms: list[Platform]) -> dict[str, bytes]:
     return binaries
 
 
-def _manifest_version(project: Project) -> str:
-    for line in (project.root / MANIFEST).read_text(encoding="utf-8").splitlines():
-        if line.startswith("version"):
-            return line.split("=", 1)[1].strip().strip('"')
-
-    raise PackageError(f"{MANIFEST} has no version")
+def _read(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
 
 
 def _git(root: Path, *arguments: str) -> str:

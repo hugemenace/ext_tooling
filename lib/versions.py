@@ -15,8 +15,8 @@ from dataclasses import dataclass
 
 
 VERSION = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
-MANIFEST_VERSION = re.compile(r'^(version\s*=\s*)"[^"]*"', re.MULTILINE)
-METADATA_VERSION = re.compile(r'(^METADATA\b.*?"version":\s*)\([^)]*\)', re.MULTILINE | re.DOTALL)
+MANIFEST_VERSION = re.compile(r'^(version\s*=\s*)"([^"]*)"', re.MULTILINE)
+METADATA_VERSION = re.compile(r'(^METADATA\b.*?"version":\s*)\(([^)]*)\)', re.MULTILINE | re.DOTALL)
 CARGO_PACKAGE = re.compile(r"^\[package\]\n(?:[^\[\n].*\n?|\n)*", re.MULTILINE)
 CARGO_NAME = re.compile(r'^name\s*=\s*"([^"]+)"', re.MULTILINE)
 
@@ -53,6 +53,24 @@ def parse_version(text: str) -> Version:
     return Version(*(int(part) for part in match.groups()))
 
 
+def manifest_version(text: str) -> Version:
+    return parse_version(_read(MANIFEST_VERSION, text, "blender_manifest.toml has no version"))
+
+
+def metadata_version(text: str) -> Version:
+    parts = _read(METADATA_VERSION, text, "__init__.py has no METADATA version")
+
+    return parse_version(".".join(part.strip() for part in parts.split(",")))
+
+
+def cargo_version(text: str) -> Version:
+    return parse_version(_read(MANIFEST_VERSION, _cargo_package(text).group(0), "[package] has no version"))
+
+
+def cargo_lock_version(text: str, name: str) -> Version:
+    return parse_version(_read(_cargo_lock_entry(name), text, f"Cargo.lock has no entry for {name}"))
+
+
 def stamp_manifest(text: str, version: Version) -> str:
     return _substitute(MANIFEST_VERSION, text, rf'\g<1>"{version}"', "blender_manifest.toml has no version")
 
@@ -64,30 +82,40 @@ def stamp_metadata(text: str, version: Version) -> str:
 
 
 def stamp_cargo(text: str, version: Version) -> str:
-    match = CARGO_PACKAGE.search(text)
-
-    if match is None:
-        raise VersionError("Cargo.toml has no [package] table")
-
+    match = _cargo_package(text)
     package = _substitute(MANIFEST_VERSION, match.group(0), rf'\g<1>"{version}"', "[package] has no version")
 
     return text[:match.start()] + package + text[match.end():]
 
 
 def cargo_package_name(text: str) -> str:
-    match = CARGO_PACKAGE.search(text)
-    name = CARGO_NAME.search(match.group(0)) if match else None
-
-    if name is None:
-        raise VersionError("Cargo.toml's [package] table has no name")
-
-    return name.group(1)
+    return _read(CARGO_NAME, _cargo_package(text).group(0), "Cargo.toml's [package] table has no name", group=1)
 
 
 def stamp_cargo_lock(text: str, name: str, version: Version) -> str:
-    pattern = re.compile(rf'(^\[\[package\]\]\nname = "{re.escape(name)}"\nversion = )"[^"]*"', re.MULTILINE)
+    return _substitute(_cargo_lock_entry(name), text, rf'\g<1>"{version}"', f"Cargo.lock has no entry for {name}")
 
-    return _substitute(pattern, text, rf'\g<1>"{version}"', f"Cargo.lock has no entry for {name}")
+
+def _cargo_package(text: str) -> re.Match[str]:
+    match = CARGO_PACKAGE.search(text)
+
+    if match is None:
+        raise VersionError("Cargo.toml has no [package] table")
+
+    return match
+
+
+def _cargo_lock_entry(name: str) -> re.Pattern[str]:
+    return re.compile(rf'(^\[\[package\]\]\nname = "{re.escape(name)}"\nversion = )"([^"]*)"', re.MULTILINE)
+
+
+def _read(pattern: re.Pattern[str], text: str, missing: str, group: int = 2) -> str:
+    match = pattern.search(text)
+
+    if match is None:
+        raise VersionError(missing)
+
+    return match.group(group)
 
 
 def _substitute(pattern: re.Pattern[str], text: str, replacement: str, missing: str) -> str:
