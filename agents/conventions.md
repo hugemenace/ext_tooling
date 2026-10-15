@@ -212,7 +212,7 @@ Ignore rules for one repository go in a `.gitignore` inside the folder they appl
   - Code must pass basedpyright in strict mode, as set in `tooling/pyrightconfig.base.json`, and ruff's annotation rules, with zero errors.
   - Blender properties declared as `flag: BoolProperty(...)` read back as unknown types, so the base config turns off the three rules that report unknown types spreading. Every other strict rule applies.
   - A `# pyright: ignore[rule]` needs the specific rule and a reason the checker can't see, such as a gap in `fake-bpy-module`.
-- **Operator results** are typed `-> OperatorResult`, from `common.typing`. It is the set of Blender's literal return values, so a typo such as `{"FINISH"}` fails the check.
+- **Operator results** are typed `-> OperatorResult`, from `common.operators`. It is the set of Blender's literal return values, so a typo such as `{"FINISH"}` fails the check.
 - **Optional values.** The stubs type many context members as optional.
   - Where Blender guarantees a value, narrow it with `assert value is not None`: `self.layout` in `draw`, or `context.scene` in an operator.
   - Where it can really be missing, such as `context.active_object`, check it in `poll` or with an `if`.
