@@ -54,6 +54,7 @@ Run these from the repository root.
 | Update the shared configs | `python tooling/sync.py [--check]` |
 | Format | `python tooling/format.py [--check \| --diff] [--only <steps>] [paths…]` |
 | Run every check | `python tooling/check.py [--only <checks> \| --skip <checks>]` |
+| Install the minimum and latest Blender (Linux), printing their variables | `python tooling/install_blender.py --into <folder>` |
 | Build the native modules for this machine | `python tooling/build_native.py [--platform <name>]` |
 | Build the extension zips into `dist/` | `python tooling/package.py [--platform <name>] [--combined]` |
 | Release | `python tooling/release.py [patch \| minor \| major \| X.Y.Z] [--dry-run] [--yes] [--push]` |
@@ -85,6 +86,7 @@ Run `format.py` and basedpyright over any file you touch before handing work bac
 
 - `.editorconfig`, `.gitattributes`, `.gitignore` and `.vscode/settings.json`;
 - `LICENSE` (filled in from the project's name and tagline), `gpl-3.0.txt` and `.github/` (funding, issue and PR templates);
+- `.github/workflows/ci.yml`, which calls the shared workflow in `ext_tooling`;
 - for each crate in `ext.toml`: `rustfmt.toml`, `clippy.toml` and the `[profile.release]` table of `Cargo.toml`.
 
 Ignore rules for one repository go in a `.gitignore` inside the folder they apply to. `pyrightconfig.json` and `ruff.toml` are created once by `sync.py` and then belong to the repository: they extend the shared base, leave out `tooling`, and add only what the repository needs.
@@ -332,6 +334,13 @@ If a user would notice the change, it isn't `chore`.
 - Never edit version numbers by hand. `release.py` stamps the manifest, `METADATA` and each crate's `Cargo.toml` and `Cargo.lock`, and adds the changelog section.
 - `CHANGELOG.md` ships inside the extension. Reword the generated section during the release review if it doesn't read well, but don't add commit hashes, links or author names.
 - Prereleases are built in CI and are never added to the changelog. `release.py` ignores their `vX.Y.Z-revN` tags, so the next stable section covers everything since the last stable release.
+- A release of `ext_tooling` also moves its major version tag (`v1`), which every repository's `ci.yml` calls.
+
+**CI:**
+
+- Every push to `main` and every pull request runs `check.py` on Linux, building only the Linux native module.
+- Pushing a `vX.Y.Z` tag builds every platform in `ext.toml`, runs the checks, packages and validates the zips, and publishes the GitHub release with that version's changelog section as its notes. A stable extension release then triggers the extension repository's rebuild.
+- A prerelease is started by hand: run the CI workflow with a version and a rev number. It publishes `vX.Y.Z-revN` as a GitHub prerelease, never to the extension repository.
 
 
 ## What Stays Out of the Repository
