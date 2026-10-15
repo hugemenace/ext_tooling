@@ -1,0 +1,16 @@
+# Changelog
+
+## 1.0.0 — 2026-10-15
+
+### Features
+
+- Add the formatter shared by all extensions
+- Add the release script and changelog generator
+- Add a commit-msg hook that checks for one conventional commit line
+- Add the native module build script
+- Add the packager that builds one validated zip per platform
+- Add check.py with a headless smoke test and a preference round trip
+- Add install_blender.py to download the minimum and latest Blender builds
+- Print the CI build matrix with build_native.py --matrix
+- Print a version's release notes with release.py --notes
+- Move the major version tag when releasing the tooling
