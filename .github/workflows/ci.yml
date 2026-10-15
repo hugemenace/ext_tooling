@@ -35,6 +35,9 @@ env:
 jobs:
   plan:
     name: Plan
+    # release.py pushes the release commit and its tag together. The tag's run checks the same commit, so the branch's
+    # run is skipped. Pull requests and manual runs have no head commit, so they always run.
+    if: github.ref_type == 'tag' || !startsWith(github.event.head_commit.message, 'chore(release):')
     runs-on: ubuntu-24.04
     outputs:
       tooling: ${{ steps.plan.outputs.tooling }}
