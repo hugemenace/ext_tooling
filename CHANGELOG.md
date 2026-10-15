@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 — 2026-10-16
+
+### Features
+
+- Wrap comments onto balanced lines in format.py
+
 ## 1.1.3 — 2026-10-16
 
 ### Bug Fixes
