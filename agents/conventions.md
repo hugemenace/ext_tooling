@@ -56,6 +56,8 @@ Fetch the one tag you need. `ext_tooling`'s major version tag (`v1`) moves with 
 
 Run these from the repository root. In `ext_tooling` itself the scripts are at the root, so leave out `tooling/`.
 
+**Read a script's `--help` before using an option you haven't checked.** The table below shows each script's usual form, not every option or how each is written. For example, `--only` and `--skip` take one comma-separated list (`--only sync,format`), not separate words.
+
 | Task | Command |
 |---|---|
 | Create `.venv` (Python 3.12 or newer) and install the dev dependencies; `--hook` adds the commit-message hook | `python tooling/bootstrap.py [--hook]` |
