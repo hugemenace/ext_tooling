@@ -36,8 +36,8 @@ ZIP_EPOCH = datetime.datetime(1980, 1, 1, tzinfo=datetime.timezone.utc)
 # zlib's highest level gives the smallest zips, and the output is still the same for the same input.
 COMPRESSION_LEVEL = 9
 
-# Read-write for the owner and read-only for everyone else, stored where Unix zip tools keep permissions:
-# the upper 16 bits of each entry's external attributes.
+# Read-write for the owner and read-only for everyone else, stored where Unix zip
+# tools keep permissions: the upper 16 bits of each entry's external attributes.
 FILE_MODE = stat.S_IRUSR | stat.S_IWUSR | stat.S_IRGRP | stat.S_IROTH
 UNIX_MODE_SHIFT = 16
 

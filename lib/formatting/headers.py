@@ -43,7 +43,7 @@ def format_header(source: str, suffix: str, banner: Banner, current_year: int) -
     prefix = COMMENT_PREFIXES[suffix]
     lines = source.splitlines(keepends=True)
     shebang = lines.pop(0) if lines and lines[0].startswith("#!") else ""
-    end = _existing_end(lines, prefix)
+    end = banner_end(lines, prefix)
     problems: list[Problem] = []
     year = current_year
 
@@ -66,7 +66,7 @@ def format_header(source: str, suffix: str, banner: Banner, current_year: int) -
     return StepResult(shebang + header + separator + "".join(lines), tuple(problems))
 
 
-def _existing_end(lines: list[str], prefix: str) -> int | None:
+def banner_end(lines: list[str], prefix: str) -> int | None:
     for index, line in enumerate(lines):
         if not line.startswith(prefix):
             return None

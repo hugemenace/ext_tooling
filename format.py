@@ -25,12 +25,13 @@ from lib.formatting.quotes import format_quotes
 from concurrent.futures import ThreadPoolExecutor
 from lib.formatting.imports import format_imports
 from lib.formatting.spacing import format_spacing
+from lib.formatting.comments import format_comments
 from lib.exit_codes import SUCCESS, FAILURE, USAGE_ERROR
 from lib.project import Project, ProjectError, load_project
 from lib.formatting.headers import COMMENT_PREFIXES, Banner, format_header
 
 
-STEPS = ("headers", "quotes", "imports", "spacing", "length")
+STEPS = ("headers", "quotes", "imports", "spacing", "comments", "length")
 
 
 @dataclass(frozen=True)
@@ -71,6 +72,8 @@ def format_source(source: str, path: Path, settings: Settings) -> tuple[str, tup
             result = format_imports(source)
         elif step == "spacing":
             result = format_spacing(source)
+        elif step == "comments":
+            result = format_comments(source)
         else:
             result = check_length(source)
 
