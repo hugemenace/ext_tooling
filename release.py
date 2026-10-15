@@ -115,14 +115,25 @@ def undo(plan: Plan) -> None:
             _write(edit.path, edit.original)
 
 
-def commit_and_tag(project: Project, plan: Plan, push: bool) -> None:
+def commit_and_tag(project: Project, plan: Plan, push: bool) -> list[str]:
     tag = f"v{plan.version}"
     _git(project.root, "add", "--", *(str(edit.path) for edit in plan.edits))
     _git(project.root, "commit", "--quiet", "--message", f"chore(release): {plan.version}")
     _git(project.root, "tag", "--annotate", tag, "--message", str(plan.version))
+    tags = [tag]
+    refs = ["HEAD", tag]
+
+    # Other repositories call the shared workflows at the major version's tag, so a tooling release moves it.
+    if project.is_tooling:
+        major_tag = f"v{plan.version.major}"
+        _git(project.root, "tag", "--force", major_tag)
+        tags.append(major_tag)
+        refs.append(f"+refs/tags/{major_tag}")
 
     if push:
-        _git(project.root, "push", "--atomic", "origin", "HEAD", tag)
+        _git(project.root, "push", "--atomic", "origin", *refs)
+
+    return tags
 
 
 def _next_version(current: Version, requested: str | None, commits: list[Commit]) -> Version:
@@ -259,8 +270,8 @@ def main() -> int:
 
         return FAILURE
 
-    commit_and_tag(project, plan, arguments.push)
-    print(f"Committed and tagged v{plan.version}{' and pushed' if arguments.push else ''}.")
+    tags = commit_and_tag(project, plan, arguments.push)
+    print(f"Committed and tagged {' and '.join(tags)}{', and pushed' if arguments.push else ''}.")
 
     return SUCCESS
 

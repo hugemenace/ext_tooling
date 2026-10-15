@@ -12,6 +12,7 @@
 import pytest
 import datetime
 import subprocess
+import dataclasses
 
 from pathlib import Path
 from sync import write_text
@@ -146,6 +147,17 @@ def test_release_stamps_commits_and_tags(repository: Path) -> None:
     assert 'name = "demo-native"\nversion = "0.2.0"' in (repository / "native" / "Cargo.lock").read_text()
     assert "### Features\n\n- Add the remesh stack" in (repository / "CHANGELOG.md").read_text()
     assert git(repository, "status", "--porcelain") == ""
+
+
+def test_a_tooling_release_moves_the_major_tag(repository: Path) -> None:
+    git(repository, "tag", "v0")
+    commit(repository, "feat: add the remesh stack")
+    project = dataclasses.replace(load_project(repository), tooling=repository)
+    plan = plan_release(project, None, TODAY)
+    apply(plan)
+
+    assert commit_and_tag(project, plan, push=False) == ["v0.2.0", "v0"]
+    assert git(repository, "rev-parse", "v0^{commit}") == git(repository, "rev-parse", "HEAD")
 
 
 def test_release_notes_are_the_versions_changelog_section(repository: Path) -> None:
