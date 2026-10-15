@@ -10,6 +10,7 @@
 
 
 import sys
+import json
 import shutil
 import zipfile
 import argparse
@@ -19,7 +20,7 @@ import subprocess
 from pathlib import Path
 from lib.exit_codes import SUCCESS, FAILURE
 from lib.project import Project, ProjectError, load_project
-from lib.native import Platform, binary_member, host_platform, native_crates, platform_named
+from lib.native import Platform, binary_member, host_platform, native_crates, platform_named, project_platforms
 
 
 BESIDE_PYTHON = Path(sys.executable).with_name("maturin.exe" if sys.platform == "win32" else "maturin")
@@ -69,9 +70,26 @@ def run_pre_build(project: Project) -> None:
         raise BuildError(f"{project.pre_build} failed")
 
 
+def build_matrix(project: Project, only: str | None) -> list[dict[str, str]]:
+    if not native_crates(project):
+        return []
+
+    if only is not None:
+        platform_named(only)
+
+    chosen = [target for target in project_platforms(project) if only is None or target.name == only]
+
+    return [{"platform": target.name, "runner": target.runner, "target": target.rust_target} for target in chosen]
+
+
 def _parse_arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Build each native crate and place _native-<platform> beside it.")
     parser.add_argument("--platform", help="The Blender platform to build for. Defaults to this machine's.")
+    parser.add_argument(
+        "--matrix",
+        action="store_true",
+        help="Print the CI build matrix for ext.toml's platforms as JSON, or only --platform's, and build nothing.",
+    )
 
     return parser.parse_args()
 
@@ -81,6 +99,12 @@ def main() -> int:
 
     try:
         project = load_project()
+
+        if arguments.matrix:
+            print(json.dumps(build_matrix(project, arguments.platform)))
+
+            return SUCCESS
+
         target = platform_named(arguments.platform) if arguments.platform else host_platform()
         crates = native_crates(project)
 

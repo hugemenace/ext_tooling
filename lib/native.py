@@ -23,6 +23,7 @@ class Platform:
     name: str
     rust_target: str
     extension: str
+    runner: str
 
     @property
     def binary_name(self) -> str:
@@ -33,12 +34,14 @@ class Platform:
         return self.name.replace("-", "_")
 
 
+# Runners are pinned rather than -latest. A Linux binary needs the glibc of the machine that built it, so a moving
+# runner would raise that floor without anything here changing. macos-x64 cross-compiles on an Apple Silicon runner.
 PLATFORMS = {
-    "linux-x64": Platform("linux-x64", "x86_64-unknown-linux-gnu", ".so"),
-    "macos-arm64": Platform("macos-arm64", "aarch64-apple-darwin", ".so"),
-    "macos-x64": Platform("macos-x64", "x86_64-apple-darwin", ".so"),
-    "windows-arm64": Platform("windows-arm64", "aarch64-pc-windows-msvc", ".pyd"),
-    "windows-x64": Platform("windows-x64", "x86_64-pc-windows-msvc", ".pyd"),
+    "linux-x64": Platform("linux-x64", "x86_64-unknown-linux-gnu", ".so", "ubuntu-24.04"),
+    "macos-arm64": Platform("macos-arm64", "aarch64-apple-darwin", ".so", "macos-15"),
+    "macos-x64": Platform("macos-x64", "x86_64-apple-darwin", ".so", "macos-15"),
+    "windows-arm64": Platform("windows-arm64", "aarch64-pc-windows-msvc", ".pyd", "windows-11-arm"),
+    "windows-x64": Platform("windows-x64", "x86_64-pc-windows-msvc", ".pyd", "windows-2025"),
 }
 
 HOST_PLATFORMS = {

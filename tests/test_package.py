@@ -16,8 +16,9 @@ import subprocess
 from pathlib import Path
 from sync import write_text
 from lib.versions import Version
-from lib.project import load_project
+from build_native import build_matrix
 from package import Build, PackageError, package
+from lib.project import ProjectError, load_project
 from lib.native import PLATFORMS, binary_member, native_crates
 from lib.packaging import zip_name, is_included, packaged_init, packaged_manifest
 
@@ -116,6 +117,28 @@ def test_submodule_crates_are_found_through_their_ext_toml(extension: Path) -> N
     write_text(extension / "predict_pro" / "ext.toml", config)
 
     assert native_crates(load_project(extension)) == [extension / "native", extension / "predict_pro" / "native"]
+
+
+def test_the_build_matrix_gives_each_platform_its_runner(extension: Path) -> None:
+    config = (extension / "ext.toml").read_text(encoding="utf-8")
+    write_text(extension / "ext.toml", config + 'platforms = ["linux-x64", "macos-x64"]\n')
+    project = load_project(extension)
+
+    assert build_matrix(project, None) == [
+        {"platform": "linux-x64", "runner": "ubuntu-24.04", "target": "x86_64-unknown-linux-gnu"},
+        {"platform": "macos-x64", "runner": "macos-15", "target": "x86_64-apple-darwin"},
+    ]
+    assert [entry["platform"] for entry in build_matrix(project, "linux-x64")] == ["linux-x64"]
+    assert build_matrix(project, "windows-x64") == []
+
+    with pytest.raises(ProjectError, match="Unknown platform"):
+        build_matrix(project, "linux-arm64")
+
+
+def test_a_project_without_crates_has_nothing_to_build(extension: Path) -> None:
+    write_text(extension / "ext.toml", 'year = 2026\nbanner = "DEMO"\nplatforms = ["linux-x64"]\n')
+
+    assert build_matrix(load_project(extension), None) == []
 
 
 def test_wheel_member_names_are_recognised() -> None:
