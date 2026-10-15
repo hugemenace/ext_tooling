@@ -25,6 +25,7 @@ A repository named `ext_<name>` is checked out or mounted as a folder named `<na
 ├── __init__.py               METADATA and the common.registration bootstrap
 ├── blender_manifest.toml
 ├── ext.toml                  tooling config: banner, year, crates, platforms, include, pre_build
+├── README.md                 written from tooling/templates/README.md.template
 ├── AGENTS.md
 ├── CLAUDE.md                 imports AGENTS.md
 ├── CHANGELOG.md              user-facing, shipped in the extension zip
@@ -46,7 +47,7 @@ A repository named `ext_<name>` is checked out or mounted as a folder named `<na
 
 ## Commands
 
-Run these from the repository root.
+Run these from the repository root. In `ext_tooling` itself the scripts are at the root, so leave out `tooling/`.
 
 | Task | Command |
 |---|---|
@@ -58,6 +59,7 @@ Run these from the repository root.
 | Build the native modules for this machine | `python tooling/build_native.py [--platform <name>]` |
 | Build the extension zips into `dist/` | `python tooling/package.py [--platform <name>] [--combined]` |
 | Release | `python tooling/release.py [patch \| minor \| major \| X.Y.Z] [--dry-run] [--yes] [--push]` |
+| Print a version's changelog section, or a preview of it before release | `python tooling/release.py X.Y.Z --notes` |
 
 `check.py` runs these checks, and a release runs all of them first:
 
@@ -341,6 +343,15 @@ If a user would notice the change, it isn't `chore`.
 - Every push to `main` and every pull request runs `check.py` on Linux, building only the Linux native module.
 - Pushing a `vX.Y.Z` tag builds every platform in `ext.toml`, runs the checks, packages and validates the zips, and publishes the GitHub release with that version's changelog section as its notes. A stable extension release then triggers the extension repository's rebuild.
 - A prerelease is started by hand: run the CI workflow with a version and a rev number. It publishes `vX.Y.Z-revN` as a GitHub prerelease, never to the extension repository.
+
+
+## READMEs and Agent Files
+
+- **README.** Every repository's `README.md` is written by hand from `tooling/templates/README.md.template`. It keeps the template's sections, in the template's order, with its headings. The template's comments say what each section covers, and which sections only add-ons have.
+- **`AGENTS.md`** covers only what is specific to its repository: its architecture, its rules, and how to build and test it. Anything true of every repository belongs here instead.
+  - It names `tooling/agents/conventions.md` in plain text, for agents that don't follow imports, and imports it with `@tooling/agents/conventions.md`.
+- **`CLAUDE.md`** holds one line, `@AGENTS.md`, so that Claude Code reads `AGENTS.md` and, through it, these conventions.
+- Keep the README, `AGENTS.md` and these conventions in step with the code. When a change makes one of them wrong, fix it in the same change.
 
 
 ## What Stays Out of the Repository
