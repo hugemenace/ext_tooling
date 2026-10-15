@@ -285,7 +285,7 @@ Groups reload after the groups before them have registered. That ordering is wha
   - The code reads it through the `preferences` group, never as a constant from `config`.
 - **The preference store** saves every preference property to `<config folder>/<id>_preferences.json`, and restores it on registration, so settings survive reinstalls and a change of install source.
   - Don't write save or load hooks for individual properties.
-  - Mark properties that shouldn't persist with `options={'SKIP_SAVE'}`. That covers internal flags such as `requires_restart`, and UI state such as the selected preferences tab.
+  - Mark properties that shouldn't persist with `options={'SKIP_SAVE'}`. That covers internal flags, and UI state such as the selected preferences tab, which `common.ui.tab_property` already marks.
 - **Collections** aren't handled by the store. An add-on that needs one saves it in its own section of the same file.
 
 ### Native Modules
@@ -306,7 +306,7 @@ Users update in place, so a name is permanent once it has been released. That co
 - operator, menu and panel idnames, which user keymaps and Quick Favourites refer to;
 - preference property names and enum items;
 - properties on Blender types, mesh attributes and node group names, which live in users' `.blend` files;
-- config and data filenames (`<id>_preferences.json`, `<id>.version`, and any others an add-on writes).
+- config and data filenames (`<id>_preferences.json`, `<id>_version.json`, and any others an add-on writes).
 
 **Never rename a released name.** If one ever has to change, it needs:
 
