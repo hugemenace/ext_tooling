@@ -1,0 +1,224 @@
+# Runs every check on each push and pull request. A version tag also builds every platform and publishes a GitHub
+# release, and a run given a version and rev publishes a prerelease. The other repositories call this from the ci.yml
+# that sync.py writes, and it runs on this repository's own pushes too.
+name: CI
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: A prerelease's version, X.Y.Z. Empty for checks or a tagged release.
+        type: string
+        default: ""
+      rev:
+        description: A prerelease's number.
+        type: string
+        default: ""
+  push:
+    branches: [main]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  pull_request:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # The organisation app reads the private submodules and triggers the extension repository's build. Pull requests
+  # from forks get no secrets, so they check out with the workflow's own token.
+  APP_ID: ${{ secrets.HM_APP_ID }}
+  EXTENSION_REPOSITORY: ext_repository
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-24.04
+    outputs:
+      tooling: ${{ steps.plan.outputs.tooling }}
+      publish: ${{ steps.plan.outputs.publish }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+      extension: ${{ steps.plan.outputs.extension }}
+      blender: ${{ steps.plan.outputs.blender }}
+    steps:
+      - &app-token
+        name: Create the app token
+        id: app-token
+        if: env.APP_ID != ''
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ env.APP_ID }}
+          private-key: ${{ secrets.HM_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          permission-contents: read
+
+      - &checkout
+        name: Check out
+        uses: actions/checkout@v7
+        with:
+          token: ${{ steps.app-token.outputs.token || github.token }}
+          submodules: recursive
+          fetch-depth: 0
+
+      - &python
+        name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Plan
+        id: plan
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          tooling=$([ -f tooling/check.py ] && echo tooling || echo .)
+          extension=$([ -f blender_manifest.toml ] && echo true || echo false)
+
+          if [ -n "$VERSION" ]; then
+            publish=prerelease
+          elif [ "$GITHUB_REF_TYPE" = tag ]; then
+            publish=release
+          else
+            publish=
+          fi
+
+          # Checks only need the Linux build. macOS and Windows minutes cost more, so they wait for a release.
+          if [ -n "$publish" ]; then
+            matrix=$(python "$tooling/build_native.py" --matrix)
+          else
+            matrix=$(python "$tooling/build_native.py" --matrix --platform linux-x64)
+          fi
+
+          {
+            echo "tooling=$tooling"
+            echo "publish=$publish"
+            echo "matrix=$matrix"
+            echo "extension=$extension"
+            echo "blender=$([ "$extension" = true ] || [ "$tooling" = . ] && echo true || echo false)"
+          } >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build ${{ matrix.platform }}
+    needs: plan
+    if: needs.plan.outputs.matrix != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    # A hung job would otherwise run for six hours, and macOS minutes count ten times.
+    timeout-minutes: 30
+    env:
+      TOOLING: ${{ needs.plan.outputs.tooling }}
+    steps:
+      - *app-token
+      - *checkout
+      - *python
+
+      - name: Install the Rust target and maturin
+        run: |
+          rustup target add "${{ matrix.target }}"
+          python -m pip install maturin --constraint "$TOOLING/requirements-dev.txt"
+
+      - name: Build the native modules
+        run: python "$TOOLING/build_native.py" --platform "${{ matrix.platform }}"
+
+      - name: Upload the native modules
+        uses: actions/upload-artifact@v7
+        with:
+          name: native-${{ matrix.platform }}
+          # ext.toml anchors the paths at the repository root, so each module downloads back beside its crate.
+          path: |
+            ext.toml
+            **/_native-${{ matrix.platform }}.*
+          retention-days: 1
+
+  verify:
+    name: ${{ needs.plan.outputs.publish && 'Check and publish' || 'Check' }}
+    needs: [plan, build]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.build.result != 'failure' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      TOOLING: ${{ needs.plan.outputs.tooling }}
+      PUBLISH: ${{ needs.plan.outputs.publish }}
+      VERSION: ${{ inputs.version }}
+      REV: ${{ inputs.rev }}
+    steps:
+      - *app-token
+      - *checkout
+      - *python
+
+      - name: Download the native modules
+        if: needs.build.result == 'success'
+        uses: actions/download-artifact@v8
+        with:
+          pattern: native-*
+          merge-multiple: true
+
+      - name: Install Blender
+        if: needs.plan.outputs.blender == 'true'
+        run: |
+          sudo apt-get update --quiet
+          sudo apt-get install --yes --quiet --no-install-recommends \
+            libgl1 libsm6 libx11-6 libxext6 libxfixes3 libxi6 libxkbcommon0 libxrender1
+          python "$TOOLING/install_blender.py" --into "$RUNNER_TOOL_CACHE/blender" >> "$GITHUB_ENV"
+
+      - name: Set up the development environment
+        run: python "$TOOLING/bootstrap.py"
+
+      - name: Check
+        run: python "$TOOLING/check.py"
+
+      - name: Package
+        if: env.PUBLISH != '' && needs.plan.outputs.extension == 'true'
+        run: |
+          if [ "$PUBLISH" = prerelease ]; then
+            python "$TOOLING/package.py" --version "$VERSION" --rev "$REV"
+          else
+            python "$TOOLING/package.py"
+          fi
+
+      - name: Publish the GitHub release
+        if: env.PUBLISH != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$PUBLISH" = prerelease ]; then
+            version="$VERSION"
+            tag="v$VERSION-rev$REV"
+            options=(--prerelease --target "$GITHUB_SHA")
+          else
+            version="${GITHUB_REF_NAME#v}"
+            tag="$GITHUB_REF_NAME"
+            options=()
+          fi
+
+          python "$TOOLING/release.py" "$version" --notes > "$RUNNER_TEMP/notes.md"
+          shopt -s nullglob
+          gh release create "$tag" --title "$tag" --notes-file "$RUNNER_TEMP/notes.md" "${options[@]}" dist/*.zip
+
+      - name: Create the extension repository's token
+        id: dispatch-token
+        if: env.PUBLISH == 'release' && needs.plan.outputs.extension == 'true'
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ env.APP_ID }}
+          private-key: ${{ secrets.HM_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ env.EXTENSION_REPOSITORY }}
+          permission-contents: write
+
+      - name: Rebuild the extension repository
+        if: steps.dispatch-token.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ steps.dispatch-token.outputs.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY_OWNER/$EXTENSION_REPOSITORY/dispatches" \
+            --raw-field event_type=extension-released \
+            --raw-field "client_payload[repository]=$GITHUB_REPOSITORY" \
+            --raw-field "client_payload[tag]=$GITHUB_REF_NAME"

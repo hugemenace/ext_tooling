@@ -24,6 +24,7 @@ TEMPLATES_DIRECTORY = Path(__file__).resolve().parent / "templates"
 RUST_DIRECTORY = CONFIGS_DIRECTORY / "rust"
 RUST_FILES = ("rustfmt.toml", "clippy.toml")
 SEEDED_FILES = ("pyrightconfig.json", "ruff.toml")
+WORKFLOW = Path(".github") / "workflows" / "ci.yml"
 RELEASE_PROFILE = re.compile(r"^\[profile\.release\]\n(?:[^\[\n].*\n?|\n)*", re.MULTILINE)
 
 
@@ -35,7 +36,7 @@ class Target:
 
 
 def targets(project: Project) -> list[Target]:
-    return [*_copied(project), _license(project), *_rust(project), *_seeded(project)]
+    return [*_copied(project), _license(project), *_rust(project), *_workflow(project), *_seeded(project)]
 
 
 def is_stale(target: Target) -> bool:
@@ -107,6 +108,14 @@ def _rust(project: Project) -> list[Target]:
         rust_targets.append(Target(cargo, with_release_profile(read_text(cargo), profile)))
 
     return rust_targets
+
+
+def _workflow(project: Project) -> list[Target]:
+    # The tooling's own ci.yml is the shared workflow that this one calls.
+    if project.is_tooling:
+        return []
+
+    return [Target(project.root / WORKFLOW, read_text(TEMPLATES_DIRECTORY / f"{WORKFLOW.name}.template"))]
 
 
 def _seeded(project: Project) -> list[Target]:

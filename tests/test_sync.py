@@ -12,8 +12,8 @@
 import pytest
 
 from pathlib import Path
-from lib.project import ProjectError, load_project
-from sync import Target, render, targets, is_stale, write_text, with_release_profile
+from lib.project import TOOLING_DIRECTORY, ProjectError, load_project
+from sync import WORKFLOW, Target, render, targets, is_stale, write_text, with_release_profile
 
 
 PROFILE = '[profile.release]\nlto = true\nstrip = "symbols"\n'
@@ -99,6 +99,14 @@ def test_license_is_rendered_from_the_project(tmp_path: Path) -> None:
     license_target = next(target for target in targets(project) if target.path.name == "LICENSE")
 
     assert license_target.content.startswith("Demo: A demo extension\nCopyright (C) 2026 ")
+
+
+def test_the_ci_workflow_is_synced_everywhere_but_the_tooling(tmp_path: Path) -> None:
+    workflows = [target for target in targets(load_project(make_project(tmp_path))) if target.path.name == "ci.yml"]
+
+    assert [target.path for target in workflows] == [tmp_path / WORKFLOW]
+    assert "uses: hugemenace/ext_tooling/.github/workflows/ci.yml@v1" in workflows[0].content
+    assert not any(target.path.name == "ci.yml" for target in targets(load_project(TOOLING_DIRECTORY)))
 
 
 def test_seeded_files_are_only_stale_when_missing(tmp_path: Path) -> None:
