@@ -53,19 +53,26 @@ Run these from the repository root.
 | Create `.venv` (Python 3.12 or newer) and install the dev dependencies; `--hook` adds the commit-message hook | `python tooling/bootstrap.py [--hook]` |
 | Update the shared configs | `python tooling/sync.py [--check]` |
 | Format | `python tooling/format.py [--check \| --diff] [--only <steps>] [paths…]` |
-| Run every check | `python tooling/check.py` |
+| Run every check | `python tooling/check.py [--only <checks> \| --skip <checks>]` |
 | Build the native modules for this machine | `python tooling/build_native.py [--platform <name>]` |
 | Build the extension zips into `dist/` | `python tooling/package.py [--platform <name>] [--combined]` |
 | Release | `python tooling/release.py [patch \| minor \| major \| X.Y.Z] [--dry-run] [--yes] [--push]` |
 
-`check.py` runs:
+`check.py` runs these checks, and a release runs all of them first:
 
-- basedpyright and ruff;
-- pytest;
-- `cargo test --no-default-features`, `cargo fmt --check` and clippy;
-- `format.py --check` and `sync.py --check`;
-- the version-match check;
-- a headless smoke test on the minimum and latest Blender.
+| Check | What it runs |
+|---|---|
+| `sync`, `format` | `sync.py --check` and `format.py --check` |
+| `ruff`, `types` | ruff and basedpyright |
+| `tests` | pytest over `tests/` |
+| `rust` | `cargo fmt --check`, clippy with warnings as errors, and `cargo test --no-default-features`, in each crate |
+| `versions` | The manifest, `METADATA`, each `Cargo.toml` and `Cargo.lock`, the latest `CHANGELOG.md` section and the latest stable tag all carry the same version |
+| `smoke` | The smoke test, on both `BLENDER_MIN` and `BLENDER_LATEST` |
+
+**Smoke test.** It installs the zip `package.py` would build for this machine into a throwaway Blender profile, so `git add` new files and build the native module first.
+
+- **Registration.** It enables and disables the add-on twice. Each disable must leave nothing behind: no registered class, handler, add-on keymap item, or property on a Blender type.
+- **Preferences.** It changes every preference not marked `SKIP_SAVE`, then restarts Blender with no stored preferences. Every value must come back from the add-on's own preference file.
 
 Run `format.py` and basedpyright over any file you touch before handing work back.
 
@@ -80,7 +87,7 @@ Run `format.py` and basedpyright over any file you touch before handing work bac
 - `LICENSE` (filled in from the project's name and tagline), `gpl-3.0.txt` and `.github/` (funding, issue and PR templates);
 - for each crate in `ext.toml`: `rustfmt.toml`, `clippy.toml` and the `[profile.release]` table of `Cargo.toml`.
 
-Ignore rules for one repository go in a `.gitignore` inside the folder they apply to. `pyrightconfig.json` and `ruff.toml` are created once by `sync.py` and then belong to the repository: they extend the shared base and add only what the repository needs.
+Ignore rules for one repository go in a `.gitignore` inside the folder they apply to. `pyrightconfig.json` and `ruff.toml` are created once by `sync.py` and then belong to the repository: they extend the shared base, leave out `tooling`, and add only what the repository needs.
 
 **Blender binaries** come from the `BLENDER_MIN` (4.5.0) and `BLENDER_LATEST` environment variables. Never write a local Blender path into a tracked file.
 
@@ -152,6 +159,16 @@ Ignore rules for one repository go in a `.gitignore` inside the folder they appl
     - `km` and `kmi` for a keymap and a keymap item.
   - **The context parameter** is always `context`, as in Blender's own API, never `ctx`. The `ctx_` prefix on poll check functions (`ctx_is_object_mode`) is a naming prefix, not a parameter, and stays.
 - **Constants and module-level configuration** are `UPPER_SNAKE_CASE` (`ORDER`, `REGISTERABLES`). Locals and parameters are lowercase.
+- **No magic numbers.** A number whose meaning isn't plain from where it sits gets a named constant, with a comment when the reason for its value isn't obvious:
+
+  ```python
+  # The zip format can't store a timestamp before 1980, so earlier commit times are clamped to it.
+  ZIP_EPOCH = datetime.datetime(1980, 1, 1, tzinfo=datetime.timezone.utc)
+  ```
+
+  - Prefer a self-describing expression where one exists: `stat.S_IRUSR | stat.S_IWUSR` over `0o600`, `pattern.removesuffix("**")` over `pattern[:-2]`.
+  - Use named regex groups (`match.group("version")`), never numbered ones.
+  - Counters, `0`, line offsets such as `lineno - 1`, and checks such as `len(items) == 1` stay as plain numbers.
 - **Private methods** start with `_`.
   - Blender's own callbacks keep their names: `poll`, `invoke`, `execute`, `modal`, `draw`, `register` and `unregister`.
   - Every other method that is only called from inside its class hierarchy is private, including hooks a base class calls on its subclasses (`_on_invoke`).
