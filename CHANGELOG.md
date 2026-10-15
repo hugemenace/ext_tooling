@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 — 2026-10-15
+
+### Features
+
+- Add blender_tests to ext.toml so CI installs Blender for repositories without a manifest
+
 ## 1.0.1 — 2026-10-15
 
 Maintenance release.
