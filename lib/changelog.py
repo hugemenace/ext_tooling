@@ -47,6 +47,24 @@ def latest_version(changelog: str) -> Version | None:
     return parse_version(match.group("version")) if match else None
 
 
+def released_notes(changelog: str, version: Version) -> str | None:
+    headings = list(SECTION_VERSION.finditer(changelog))
+
+    for heading, following in zip(headings, [*headings[1:], None]):
+        if parse_version(heading.group("version")) == version:
+            end = following.start() if following is not None else len(changelog)
+
+            return notes(changelog[heading.start():end])
+
+    return None
+
+
+def notes(version_section: str) -> str:
+    _, _, body = version_section.partition("\n")
+
+    return body.strip() + "\n"
+
+
 def bump_for(commits: list[Commit]) -> str:
     if any(commit.breaking for commit in commits):
         return "major"

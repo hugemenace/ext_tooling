@@ -17,8 +17,8 @@ import subprocess
 from pathlib import Path
 from dataclasses import dataclass
 from lib.exit_codes import SUCCESS, FAILURE, USAGE_ERROR
-from lib.changelog import bump_for, section, with_section
 from lib.project import Project, ProjectError, load_project, submodule_paths
+from lib.changelog import notes, bump_for, section, with_section, released_notes
 from lib.commits import Commit, parse_subject, subjects_since, latest_stable_tag
 from lib.versions import (
     Version, VersionError, stamp_cargo, parse_version, stamp_manifest, stamp_metadata, manifest_version,
@@ -68,6 +68,16 @@ def plan_release(project: Project, requested: str | None, today: datetime.date) 
     new_section = section(version, today, commits)
 
     return Plan(tag, version, new_section, tuple(_edits(project, version, new_section)), unconventional)
+
+
+def release_notes(project: Project, requested: str, today: datetime.date) -> str:
+    changelog = project.root / "CHANGELOG.md"
+    released = released_notes(_read(changelog), parse_version(requested)) if changelog.is_file() else None
+
+    if released is not None:
+        return released
+
+    return notes(plan_release(project, requested, today).section)
 
 
 def check_preconditions(project: Project, skip_checks: bool) -> None:
@@ -181,6 +191,11 @@ def _parse_arguments() -> argparse.Namespace:
     parser.add_argument("--yes", action="store_true", help="Commit and tag without pausing for review.")
     parser.add_argument("--push", action="store_true", help="Push the release commit and tag.")
     parser.add_argument("--skip-checks", action="store_true", help="Don't run check.py first.")
+    parser.add_argument(
+        "--notes",
+        action="store_true",
+        help="Print the version's changelog section, or what it would be if unreleased, and change nothing.",
+    )
 
     return parser.parse_args()
 
@@ -204,8 +219,19 @@ def _review(project: Project, plan: Plan) -> bool:
 def main() -> int:
     arguments = _parse_arguments()
 
+    if arguments.notes and arguments.version is None:
+        print("release: --notes needs a version", file=sys.stderr)
+
+        return USAGE_ERROR
+
     try:
         project = load_project()
+
+        if arguments.notes:
+            print(release_notes(project, arguments.version, datetime.date.today()), end="")
+
+            return SUCCESS
+
         check_preconditions(project, arguments.skip_checks or arguments.dry_run)
         plan = plan_release(project, arguments.version, datetime.date.today())
     except (ProjectError, ReleaseError, VersionError) as error:

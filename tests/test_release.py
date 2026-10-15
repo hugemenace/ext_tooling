@@ -18,7 +18,7 @@ from sync import write_text
 from lib.project import load_project
 from lib.commits import message_problem, parse_subject
 from lib.changelog import EMPTY, bump_for, section, with_section
-from release import ReleaseError, apply, undo, plan_release, commit_and_tag
+from release import ReleaseError, apply, undo, plan_release, release_notes, commit_and_tag
 from lib.versions import (
     Version, VersionError, stamp_cargo, parse_version, stamp_manifest, stamp_metadata, stamp_cargo_lock,
 )
@@ -146,6 +146,23 @@ def test_release_stamps_commits_and_tags(repository: Path) -> None:
     assert 'name = "demo-native"\nversion = "0.2.0"' in (repository / "native" / "Cargo.lock").read_text()
     assert "### Features\n\n- Add the remesh stack" in (repository / "CHANGELOG.md").read_text()
     assert git(repository, "status", "--porcelain") == ""
+
+
+def test_release_notes_are_the_versions_changelog_section(repository: Path) -> None:
+    newer = "## 1.1.0 — 2026-02-01\n\n### Features\n\n- Two\n"
+    older = "## 1.0.0 — 2026-01-01\n\nMaintenance release.\n"
+    write_text(repository / "CHANGELOG.md", f"# Changelog\n\n{newer}\n{older}")
+    project = load_project(repository)
+
+    assert release_notes(project, "1.1.0", TODAY) == "### Features\n\n- Two\n"
+    assert release_notes(project, "1.0.0", TODAY) == "Maintenance release.\n"
+
+
+def test_unreleased_notes_preview_the_commits_since_the_last_tag(repository: Path) -> None:
+    git(repository, "tag", "v1.0.0")
+    commit(repository, "feat: add the remesh stack")
+
+    assert release_notes(load_project(repository), "1.1.0", TODAY) == "### Features\n\n- Add the remesh stack\n"
 
 
 def test_next_release_starts_from_the_last_tag(repository: Path) -> None:
