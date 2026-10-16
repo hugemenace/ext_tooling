@@ -17,9 +17,9 @@ from pathlib import Path
 from sync import write_text
 from lib.versions import Version
 from build_native import build_matrix
-from package import Build, PackageError, package
 from lib.project import ProjectError, load_project
 from lib.native import PLATFORMS, binary_member, native_crates
+from package import Build, PackageError, package, current_build
 from lib.packaging import zip_name, is_included, packaged_init, packaged_manifest
 
 
@@ -112,6 +112,11 @@ def test_package_writes_only_included_files_and_the_platform_binary(extension: P
 def test_missing_binary_stops_the_package(extension: Path) -> None:
     with pytest.raises(PackageError, match="_native-windows-x64.pyd is missing"):
         package(load_project(extension), [WINDOWS], BUILD, extension / "dist")
+
+
+def test_a_repository_with_no_commits_has_no_build(extension: Path) -> None:
+    with pytest.raises(PackageError, match="Nothing is committed yet"):
+        current_build(load_project(extension), None, None)
 
 
 def test_submodule_crates_are_found_through_their_ext_toml(extension: Path) -> None:

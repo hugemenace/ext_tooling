@@ -98,7 +98,12 @@ def validate(path: Path, blender: str) -> None:
 
 
 def current_build(project: Project, version: str | None, rev: int | None) -> Build:
-    timestamp = int(_git(project.root, "log", "-1", "--format=%ct").strip())
+    head = subprocess.run(["git", "rev-parse", "--verify", "--quiet", "HEAD"], cwd=project.root, capture_output=True)
+
+    if head.returncode != 0:
+        raise PackageError("Nothing is committed yet, and a build takes its date and hash from the last commit")
+
+    timestamp =int(_git(project.root, "log", "-1", "--format=%ct").strip())
     committed = max(datetime.datetime.fromtimestamp(timestamp, datetime.timezone.utc), ZIP_EPOCH)
     date_time = (committed.year, committed.month, committed.day, committed.hour, committed.minute, committed.second)
     source_version = parse_version(version) if version else manifest_version(_read(project.root / MANIFEST))
