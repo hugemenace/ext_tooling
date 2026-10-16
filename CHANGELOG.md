@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0 — 2026-10-16
+
+### Features
+
+- Leave every submodule out of the seeded pyright and ruff configs
+
+### Bug Fixes
+
+- Report a repository with no commits instead of crashing when packaging
+
 ## 1.2.0 — 2026-10-16
 
 ### Features
