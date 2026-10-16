@@ -24,13 +24,14 @@ from collections.abc import Iterator
 
 BASE_PROPERTIES = frozenset({"rna_type", "bl_idname", "name"})
 
-# How far a number preference moves when its soft range has room.
+# If its soft range allows it, a number preference is changed by this amount.
 STEP = 1
 
-# Where a float in a narrow range, such as a 0 to 1 factor, moves to instead: points unlikely to be its default.
+# If a float has a narrow range, such as a 0 to 1 factor, it is set to one of these
+# fractions of the range instead. These fractions are unlikely to be a default value.
 FRACTIONS = (0.37, 0.63)
 
-# Values this close count as equal, which absorbs Blender storing floats in single precision.
+# Blender stores floats in single precision, so values this close are treated as equal.
 TOLERANCE = 1e-6
 
 
@@ -104,7 +105,7 @@ def _verify_run(module: str, expected: Path, problems: list[str]) -> int:
 
 def _enable(module: str) -> None:
     errors: list[BaseException] = []
-    # The stub types handle_error as taking no arguments, but Blender passes it the exception.
+    # The stubs type `handle_error` as taking no arguments, but Blender passes it the exception.
     addon_utils.enable(module, default_set=True, handle_error=errors.append)  # pyright: ignore[reportArgumentType]
 
     if errors:
@@ -116,7 +117,7 @@ def _enable(module: str) -> None:
 
 def _disable(module: str) -> None:
     errors: list[BaseException] = []
-    # The stub types handle_error as taking no arguments, but Blender passes it the exception.
+    # The stubs type `handle_error` as taking no arguments, but Blender passes it the exception.
     addon_utils.disable(module, default_set=True, handle_error=errors.append)  # pyright: ignore[reportArgumentType]
 
     if errors:

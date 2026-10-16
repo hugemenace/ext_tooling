@@ -112,7 +112,7 @@ def _rust(project: Project) -> list[Target]:
 
 
 def _workflow(project: Project) -> list[Target]:
-    # The tooling's own ci.yml is the shared workflow that this one calls.
+    # In the tooling, `ci.yml` is the shared workflow itself, so no workflow that calls it is written.
     if project.is_tooling:
         return []
 
@@ -120,7 +120,7 @@ def _workflow(project: Project) -> list[Target]:
 
 
 def _seeded(project: Project) -> list[Target]:
-    # Each submodule is checked in its own repository, so this repository's checks leave every one of them out.
+    # Each submodule is checked in its own repository, so the checks here exclude every submodule.
     excluded = dict.fromkeys([TOOLING_FOLDER, *submodule_paths(project.root)])
     values = {"tooling": project.tooling_path, "excluded": ", ".join(f'"{path}"' for path in excluded)}
 

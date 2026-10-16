@@ -122,8 +122,8 @@ def _blocks(tree: ast.Module) -> Iterator[tuple[list[ast.stmt], Scope]]:
 
 
 def _first_line(statement: ast.stmt, layout: _Layout, through_blank_lines: bool) -> int:
-    # A tight rule removes the blank lines above a statement, which attaches any comment above
-    # them. Looking past those blank lines up front gives the same answer on the second run.
+    # If a rule removes the blank lines above a statement, any comment above those blank lines becomes attached to the
+    # statement. The comment is treated as attached from the start, so a second run gives the same result as the first.
     line = statement.lineno
 
     if isinstance(statement, DEFINITIONS) and statement.decorator_list:

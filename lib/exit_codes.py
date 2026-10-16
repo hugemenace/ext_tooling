@@ -12,5 +12,6 @@
 SUCCESS = 0
 FAILURE = 1
 
-# Matches argparse, which exits with 2 on bad arguments, so every usage or setup error looks the same to a caller.
+# `argparse` exits with 2 if the arguments are invalid. Every other usage
+# or setup error uses the same code, so a caller can treat them all alike.
 USAGE_ERROR = 2

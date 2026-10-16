@@ -12,8 +12,9 @@
 from .versions import Version
 
 
-# The oldest Blender every extension supports, which validates each zip and runs the smoke test.
+# This is the oldest Blender version that every extension supports. Each zip is validated and smoke tested with it.
 MINIMUM = Version(4, 5, 0)
 
-# The newest Blender release CI runs the smoke test on. Move it forward when Blender ships a release.
+# This is the newest Blender release, and CI runs the smoke test with it
+# as well. If Blender publishes a newer release, update this version.
 LATEST = Version(5, 2, 2)

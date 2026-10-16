@@ -1,6 +1,6 @@
-# Runs every check on each push and pull request. A version tag also builds every platform and publishes a GitHub
-# release, and a run given a version and rev publishes a prerelease. The other repositories call this from the ci.yml
-# that sync.py writes, and it runs on this repository's own pushes too.
+# This workflow runs every check on each push and pull request. A version tag also builds every platform and publishes
+# a GitHub release. A run given a version and rev publishes a prerelease. The other repositories call this workflow
+# from the `ci.yml` that `sync.py` writes, and it also runs on this repository's own pushes.
 name: CI
 
 on:
@@ -28,15 +28,15 @@ defaults:
 
 env:
   # The organisation app reads the private submodules and triggers the extension repository's build. Pull requests
-  # from forks get no secrets, so they check out with the workflow's own token.
+  # from forks do not receive secrets, so they check out with the workflow's own token.
   APP_ID: ${{ secrets.HM_APP_ID }}
   EXTENSION_REPOSITORY: ext_repository
 
 jobs:
   plan:
     name: Plan
-    # release.py pushes the release commit and its tag together. The tag's run checks the same commit, so the branch's
-    # run is skipped. Pull requests and manual runs have no head commit, so they always run.
+    # `release.py` pushes the release commit and its tag together. The tag's run checks the same commit, so the
+    # branch's run is skipped. Pull requests and manual runs have no head commit, so they always run.
     if: github.ref_type == 'tag' || !startsWith(github.event.head_commit.message, 'chore(release):')
     runs-on: ubuntu-24.04
     outputs:
@@ -88,7 +88,8 @@ jobs:
             publish=
           fi
 
-          # Checks only need the Linux build. macOS and Windows minutes cost more, so they wait for a release.
+          # Checks only need the Linux build. macOS and Windows minutes cost more,
+          # so those builds only run for a release.
           if [ -n "$publish" ]; then
             matrix=$(python "$tooling/build_native.py" --matrix)
           else
@@ -112,7 +113,7 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: ${{ matrix.runner }}
-    # A hung job would otherwise run for six hours, and macOS minutes count ten times.
+    # GitHub only stops a hung job after six hours, and macOS minutes are billed at ten times the Linux rate.
     timeout-minutes: 30
     env:
       TOOLING: ${{ needs.plan.outputs.tooling }}
@@ -133,7 +134,8 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: native-${{ matrix.platform }}
-          # ext.toml anchors the paths at the repository root, so each module downloads back beside its crate.
+          # Including `ext.toml` makes the paths relative to the repository root,
+          # so each module is downloaded back beside its crate.
           path: |
             ext.toml
             **/_native-${{ matrix.platform }}.*

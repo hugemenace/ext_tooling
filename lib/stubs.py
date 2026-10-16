@@ -28,9 +28,9 @@ def find_types_stub(venv: Path) -> Path | None:
 
 
 def patch_context_properties(stub: str) -> str:
-    # fake-bpy-module declares a `property` member on Context, which shadows the builtin inside
-    # the class body. Every `@property` there then types as a method, so `context.scene` and the
-    # rest of the context resolve to callables. Pointing the decorators at builtins fixes them.
+    # `fake-bpy-module` declares a `property` member on `Context`, which hides the builtin `property` inside
+    # the class body. Every `@property` in the class then types as a method, so `context.scene` and the other
+    # context members resolve to callables. The decorators are changed to `@builtins.property` to fix this.
     match = CONTEXT_CLASS.search(stub)
 
     if match is None or not re.search(r"^    property\b", match.group(0), re.MULTILINE):

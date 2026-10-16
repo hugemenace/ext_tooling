@@ -16,7 +16,8 @@ from .native import Platform
 from .versions import Version, VersionError, stamp_metadata, stamp_manifest
 
 
-# A pattern's * also matches /, so common/*.py would otherwise take in the tests of a mounted submodule too.
+# A `*` in a pattern also matches `/`, so `common/*.py` also matches the files in
+# `common/tests`. These folders are always excluded to keep them out of the zip.
 ALWAYS_EXCLUDED = ("tooling", "tests", "__pycache__")
 MANIFEST_PLATFORMS = re.compile(r"^platforms\s*=\s*\[[^\]]*\]\n?", re.MULTILINE)
 MANIFEST_VERSION_LINE = re.compile(r"^version\s*=.*\n", re.MULTILINE)

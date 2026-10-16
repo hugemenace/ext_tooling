@@ -48,7 +48,6 @@ class Project:
     def is_tooling(self) -> bool:
         return self.root == self.tooling
 
-    # Extensions and the tooling run Blender in their checks. Any other repository opts in with blender_tests.
     @property
     def needs_blender(self) -> bool:
         return self.extension_id is not None or self.is_tooling or self.blender_tests

@@ -178,7 +178,7 @@ Ignore rules for one repository go in a `.gitignore` inside the folder they appl
 - **No magic numbers.** A number whose meaning isn't plain from where it sits gets a named constant, with a comment when the reason for its value isn't obvious:
 
   ```python
-  # The zip format can't store a timestamp before 1980, so earlier commit times are clamped to it.
+  # The zip format cannot store a timestamp before 1980, so earlier commit times are clamped to 1980.
   ZIP_EPOCH = datetime.datetime(1980, 1, 1, tzinfo=datetime.timezone.utc)
   ```
 

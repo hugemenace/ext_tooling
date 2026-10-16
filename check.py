@@ -37,7 +37,7 @@ from lib.versions import (
 BLENDERS = {"BLENDER_MIN": f"Blender {MINIMUM}", "BLENDER_LATEST": "the latest Blender release"}
 LABELS = {"pass": "pass", "fail": "FAIL", "skip": "skip"}
 
-# pytest's exit code when it finds no tests, which isn't a failure here.
+# `pytest` exits with 5 if it finds no tests, which is not treated as a failure.
 PYTEST_NO_TESTS = 5
 
 

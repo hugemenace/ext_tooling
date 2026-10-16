@@ -22,10 +22,10 @@ from .shared import FIRST_LINE, LINE_LIMIT, Problem, StepResult, unchanged
 PREFIX = "#"
 MARKER = "# "
 
-# A code span in backticks is one word, so a wrap never splits it.
+# A code span in backticks counts as one word, so wrapping never splits it.
 WORD = re.compile(r"(?:`[^`]*`|\S)+")
 
-# Indented text, list items and tool directives are laid out by hand, so their lines are kept as they are.
+# Indented text, list items and tool directives are formatted by hand, so their lines are not rewrapped.
 LAID_OUT = re.compile(r"\s|[-*] |\d+[.)] |(?:pyright|type|noqa|fmt|ruff):")
 
 
@@ -101,8 +101,9 @@ def _is_prose(comment: str) -> bool:
     return comment.startswith(MARKER) and text.strip() != "" and LAID_OUT.match(text) is None
 
 
-# The fewest lines the words fit on, then the narrowest width that still fits them on that
-# many, so the lines come out as even as they can be and the last one never trails off.
+# This finds the fewest lines that the words fit on, then the narrowest width that
+# still fits them on that many lines. The narrowest width keeps the line lengths
+# as even as possible, so the last line is never much shorter than the others.
 def _balance(words: list[str], width: int) -> list[str]:
     count = len(_fill(words, width))
     low = max(len(word) for word in words)

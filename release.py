@@ -123,7 +123,8 @@ def commit_and_tag(project: Project, plan: Plan, push: bool) -> list[str]:
     tags = [tag]
     refs = ["HEAD", tag]
 
-    # Other repositories call the shared workflows at the major version's tag, so a tooling release moves it.
+    # Other repositories call the shared workflows at the major version's tag,
+    # such as `v1`, so a tooling release moves that tag to the new commit.
     if project.is_tooling:
         major_tag = f"v{plan.version.major}"
         _git(project.root, "tag", "--force", major_tag)

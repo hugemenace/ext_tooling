@@ -17,11 +17,11 @@ from pathlib import Path
 from .shared import FIRST_LINE, Problem, StepResult, unchanged
 
 
-# Q004 removes unnecessary escapes left behind after converting a string's quotes, as in 'can\'t'.
+# Q004 removes escapes that are no longer needed after a string's quotes are converted, as in 'can\'t'.
 QUOTE_RULES = "Q000,Q001,Q002,Q003,Q004"
 DIAGNOSTIC = re.compile(r"^.+?:(?P<line>\d+):\d+: (?P<rule>Q\d{3}) (?P<message>.+)$")
 
-# ruff exits with 1 when it finds problems, which still produces the fixed source.
+# `ruff` exits with 1 if it finds problems. The fixed source is still produced in that case.
 RUFF_FINISHED = (0, 1)
 
 

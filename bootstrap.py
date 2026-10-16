@@ -23,7 +23,7 @@ from lib.project import Project, ProjectError, load_project
 
 MINIMUM_PYTHON = (3, 12)
 
-# Executable by everyone and writable only by the owner, the usual mode for a script.
+# Everyone can run the hook and only the owner can write to it, which is the usual mode for a script.
 HOOK_MODE = stat.S_IRWXU | stat.S_IRGRP | stat.S_IXGRP | stat.S_IROTH | stat.S_IXOTH
 
 

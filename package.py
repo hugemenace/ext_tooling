@@ -30,14 +30,14 @@ from lib.native import Platform, native_crates, platform_named, project_platform
 MANIFEST = "blender_manifest.toml"
 INIT = "__init__.py"
 
-# The zip format can't store a timestamp before 1980, so earlier commit times are clamped to it.
+# The zip format cannot store a timestamp before 1980, so earlier commit times are clamped to 1980.
 ZIP_EPOCH = datetime.datetime(1980, 1, 1, tzinfo=datetime.timezone.utc)
 
-# zlib's highest level gives the smallest zips, and the output is still the same for the same input.
+# zlib's highest level gives the smallest zips. The output is still identical for identical input.
 COMPRESSION_LEVEL = 9
 
-# Read-write for the owner and read-only for everyone else, stored where Unix zip
-# tools keep permissions: the upper 16 bits of each entry's external attributes.
+# The owner can read and write each file, and everyone else can only read it. Unix zip
+# tools store these permissions in the upper 16 bits of each entry's external attributes.
 FILE_MODE = stat.S_IRUSR | stat.S_IWUSR | stat.S_IRGRP | stat.S_IROTH
 UNIX_MODE_SHIFT = 16
 

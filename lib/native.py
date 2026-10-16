@@ -34,8 +34,8 @@ class Platform:
         return self.name.replace("-", "_")
 
 
-# Runners are pinned rather than -latest. A Linux binary needs the glibc of the machine that built it, so a moving
-# runner would raise that floor without anything here changing. macos-x64 cross-compiles on an Apple Silicon runner.
+# A Linux binary needs at least the glibc version of the machine that built it. Runners are pinned to a version
+# instead of `-latest` to keep that minimum fixed. The `macos-x64` build cross-compiles on an Apple Silicon runner.
 PLATFORMS = {
     "linux-x64": Platform("linux-x64", "x86_64-unknown-linux-gnu", ".so", "ubuntu-24.04"),
     "macos-arm64": Platform("macos-arm64", "aarch64-apple-darwin", ".so", "macos-15"),

@@ -46,7 +46,8 @@ def smoke_test(blender: str, archive: Path, extension_id: str) -> SmokeResult:
         result: dict[str, object] = {}
 
         for mode in ("change", "verify"):
-            # Nothing should carry preferences into the second session except the add-on's own file.
+            # The second session reads preferences only from the add-on's own
+            # file, so Blender's preferences file is removed before each session.
             (profile / "config" / "userpref.blend").unlink(missing_ok=True)
             arguments = ["--background", "--factory-startup", "--python-exit-code", "1", "--python", str(SCRIPT)]
             output = _run_blender(blender, [*arguments, "--", mode, module, str(state)], environment)
