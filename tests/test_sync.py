@@ -17,6 +17,7 @@ from sync import WORKFLOW, Target, render, targets, is_stale, write_text, with_r
 
 
 PROFILE = '[profile.release]\nlto = true\nstrip = "symbols"\n'
+SUBMODULES = ("tooling", "common")
 MANIFEST = 'id = "demo"\nname = "Demo"\ntagline = "A demo extension"\n'
 
 
@@ -144,3 +145,23 @@ def test_synced_files_are_stale_when_different(tmp_path: Path) -> None:
     write_text(path, "root = true\r\n")
 
     assert is_stale(target)
+
+
+def seeded_configs(root: Path) -> dict[str, str]:
+    return {target.path.name: target.content for target in targets(load_project(root)) if target.seeded}
+
+
+def test_seeded_configs_leave_out_every_submodule(tmp_path: Path) -> None:
+    gitmodules = "".join(f'[submodule "{path}"]\n\tpath = {path}\n\turl = https://x\n' for path in SUBMODULES)
+    write_text(make_project(tmp_path) / ".gitmodules", gitmodules)
+    seeded = seeded_configs(tmp_path)
+
+    assert '"**/target", "tooling", "common"]' in seeded["pyrightconfig.json"]
+    assert 'extend-exclude = ["tooling", "common"]' in seeded["ruff.toml"]
+
+
+def test_seeded_configs_leave_out_tooling_without_submodules(tmp_path: Path) -> None:
+    seeded = seeded_configs(make_project(tmp_path))
+
+    assert '"**/target", "tooling"]' in seeded["pyrightconfig.json"]
+    assert 'extend-exclude = ["tooling"]' in seeded["ruff.toml"]

@@ -100,7 +100,7 @@ Run `format.py` and basedpyright over any file you touch before handing work bac
 - `.github/workflows/ci.yml`, which calls the shared workflow in `ext_tooling`;
 - for each crate in `ext.toml`: `rustfmt.toml`, `clippy.toml` and the `[profile.release]` table of `Cargo.toml`.
 
-Ignore rules for one repository go in a `.gitignore` inside the folder they apply to. `pyrightconfig.json` and `ruff.toml` are created once by `sync.py` and then belong to the repository: they extend the shared base, leave out `tooling`, and add only what the repository needs.
+Ignore rules for one repository go in a `.gitignore` inside the folder they apply to. `pyrightconfig.json` and `ruff.toml` are created once by `sync.py` and then belong to the repository: they extend the shared base, leave out `tooling` and every other submodule (each is checked in its own repository), and add only what the repository needs.
 
 **Blender binaries** come from the `BLENDER_MIN` (4.5.0) and `BLENDER_LATEST` environment variables. Never write a local Blender path into a tracked file.
 

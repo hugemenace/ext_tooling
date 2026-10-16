@@ -1,2 +1,2 @@
 extend = "{tooling}/ruff.base.toml"
-extend-exclude = ["tooling"]
+extend-exclude = [{excluded}]

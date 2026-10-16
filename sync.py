@@ -16,9 +16,10 @@ import argparse
 from pathlib import Path
 from dataclasses import dataclass
 from lib.exit_codes import SUCCESS, FAILURE, USAGE_ERROR
-from lib.project import Project, ProjectError, load_project
+from lib.project import Project, ProjectError, load_project, submodule_paths
 
 
+TOOLING_FOLDER = "tooling"
 CONFIGS_DIRECTORY = Path(__file__).resolve().parent / "configs"
 TEMPLATES_DIRECTORY = Path(__file__).resolve().parent / "templates"
 RUST_DIRECTORY = CONFIGS_DIRECTORY / "rust"
@@ -119,7 +120,9 @@ def _workflow(project: Project) -> list[Target]:
 
 
 def _seeded(project: Project) -> list[Target]:
-    values = {"tooling": project.tooling_path}
+    # Each submodule is checked in its own repository, so this repository's checks leave every one of them out.
+    excluded = dict.fromkeys([TOOLING_FOLDER, *submodule_paths(project.root)])
+    values = {"tooling": project.tooling_path, "excluded": ", ".join(f'"{path}"' for path in excluded)}
 
     return [
         Target(project.root / name, render(read_text(TEMPLATES_DIRECTORY / f"{name}.template"), values), seeded=True)

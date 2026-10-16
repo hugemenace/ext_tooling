@@ -2,5 +2,5 @@
     "extends": "{tooling}/pyrightconfig.base.json",
     "venvPath": ".",
     "venv": ".venv",
-    "exclude": ["**/.*", "**/__pycache__", "**/target", "tooling"]
+    "exclude": ["**/.*", "**/__pycache__", "**/target", {excluded}]
 }
