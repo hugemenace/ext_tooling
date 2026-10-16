@@ -41,6 +41,13 @@ def test_strings_needing_escapes_are_left_alone() -> None:
     assert format_quotes(source, "demo.py", RUFF_PATH, CONFIG).source == source
 
 
+@needs_ruff
+def test_escapes_made_unnecessary_by_the_conversion_are_removed() -> None:
+    source = "x = 'can\\'t'\n"
+
+    assert format_quotes(source, "demo.py", RUFF_PATH, CONFIG).source == 'x = "can\'t"\n'
+
+
 def test_long_lines_are_reported_not_changed() -> None:
     source = "x = 1\n" + "y = '" + "a" * 120 + "'\n"
     result = check_length(source)
