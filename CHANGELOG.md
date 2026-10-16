@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.1 — 2026-10-16
+
+### Bug Fixes
+
+- Remove unnecessary escapes after string quote conversion
+
 ## 1.3.0 — 2026-10-16
 
 ### Features
