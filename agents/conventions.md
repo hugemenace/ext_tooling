@@ -30,7 +30,8 @@ A repository named `ext_<name>` is checked out or mounted as a folder named `<na
 ├── CLAUDE.md                 imports AGENTS.md
 ├── CHANGELOG.md              user-facing, shipped in the extension zip
 ├── modules/<group>/…         feature groups
-├── native/                   Rust crate and typed stubs (add-ons with a native module)
+│   └── native/               the native group: Rust crate and typed stubs (add-ons with a native module)
+├── tests/                    pytest, never shipped
 ├── common/                   ← ext_common (submodule)
 ├── predict_pro/              ← ext_predict_pro (submodule, Select Pro only)
 └── tooling/                  ← ext_tooling (submodule, never shipped)
@@ -297,9 +298,10 @@ Groups reload after the groups before them have registered. That ordering is wha
 
 - **Analysis happens in Rust.** Python reads from `bpy`, passes data to Rust, and writes the results back.
 - **Data moves as flat numpy arrays**, via `foreach_get` and `foreach_set`. No per-element Python loops on hot paths.
-- **Loading.** `common.native` maps the running OS and CPU to Blender's platform names (`linux-x64`, `windows-x64`, `macos-arm64`, `macos-x64`) and loads `native/_native-<platform>`. Binaries, `ext.toml`, CI and manifests all use those names.
+- **Loading.** `common.native` maps the running OS and CPU to Blender's platform names (`linux-x64`, `windows-x64`, `macos-arm64`, `macos-x64`) and loads `_native-<platform>` from the `native` group's folder, `modules/native/`, which is also the crate. Binaries, `ext.toml`, CI and manifests all use those names.
 - **Polls.** Every operator that needs the native module checks that it is available in `poll`, with a poll message saying why it isn't.
-- **Typed stubs** for the native module are declared in `native/__init__.py`, under `if TYPE_CHECKING:`. Keep them in step with the Rust API.
+- **Typed stubs** for the native module are declared in `modules/native/__init__.py`, under `if TYPE_CHECKING:`. Keep them in step with the Rust API.
+- **Python tests** load the binary with `tooling.lib.native.load_binary(<crate folder>)`, since the add-on's package imports `bpy`. So `tests/` is not a package: `tests/pytest.ini` sets `addopts = --import-mode=importlib` and `pythonpath = ..`, which puts the repository root on the path. Build the native module before running them.
 - **Rust tests** run with `cargo test --no-default-features`. Every crate makes pyo3's `extension-module` a default feature (`[features] default = ["extension-module"]`), never a fixed pyo3 feature. When it is on, the test harness can't link against Python.
 - **ABI.** Crates build against `abi3-py311`, which matches Blender 4.5's Python.
 
