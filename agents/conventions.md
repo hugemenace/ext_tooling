@@ -219,7 +219,7 @@ Ignore rules for one repository go in a `.gitignore` inside the folder they appl
 - **Optional values.** The stubs type many context members as optional.
   - Where Blender guarantees a value, narrow it with `assert value is not None`: `self.layout` in `draw`, or `context.scene` in an operator.
   - Where it can really be missing, such as `context.active_object`, check it in `poll` or with an `if`.
-- **Registered properties** such as `scene.uven` and the add-on preferences are unknown to the stubs. Read them through a typed accessor function in `lib`, as Relay's `relay_preferences()` does, never by attribute access on the Blender type.
+- **Registered properties** such as `scene.uven` and the add-on preferences are unknown to the stubs. Read them through a typed accessor function, as Relay's `theme_color()` in its `preferences` group does, never by attribute access on the Blender type.
 - No docstrings or docblocks on functions, classes or methods. Strings Blender shows to users, such as `bl_description`, aren't docstrings and are fine.
 - **Comments are rare.** Write one only for a reason the code can't express, such as:
   - a Blender API quirk;
