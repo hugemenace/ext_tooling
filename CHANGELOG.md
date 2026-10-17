@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0 — 2026-10-17
+
+### Features
+
+- Add a native module loader for add-on tests
+
 ## 1.3.2 — 2026-10-17
 
 Maintenance release.
