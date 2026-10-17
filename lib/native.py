@@ -11,8 +11,10 @@
 
 import sys
 import platform
+import importlib.util
 
 from pathlib import Path
+from types import ModuleType
 from dataclasses import dataclass
 
 from .project import Project, ProjectError, load_project, submodule_paths
@@ -91,3 +93,23 @@ def binary_member(names: list[str]) -> str | None:
     members = [name for name in names if Path(name).name.startswith("_native") and Path(name).suffix in (".so", ".pyd")]
 
     return members[0] if len(members) == 1 else None
+
+
+# An add-on's package imports `bpy`, which cannot be imported under pytest. So
+# the add-on's tests load the binary with this instead of through the package.
+def load_binary(crate: Path) -> ModuleType:
+    path = crate / host_platform().binary_name
+
+    if not path.is_file():
+        raise ImportError(f"No native module at {path}; build it with build_native.py")
+
+    # The spec must use the name that the module was compiled with, so that Python can find its init function.
+    spec = importlib.util.spec_from_file_location("_native", path)
+
+    if spec is None or spec.loader is None:
+        raise ImportError(f"Native module couldn't be loaded: {path}")
+
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    return module

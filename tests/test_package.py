@@ -9,7 +9,9 @@
 # ~~~
 
 
+import _json
 import pytest
+import shutil
 import zipfile
 import subprocess
 
@@ -18,9 +20,9 @@ from sync import write_text
 from lib.versions import Version
 from build_native import build_matrix
 from lib.project import ProjectError, load_project
-from lib.native import PLATFORMS, binary_member, native_crates
 from package import Build, PackageError, package, current_build
 from lib.packaging import zip_name, is_included, packaged_init, packaged_manifest
+from lib.native import PLATFORMS, load_binary, binary_member, native_crates, host_platform
 
 
 LINUX = PLATFORMS["linux-x64"]
@@ -153,3 +155,22 @@ def test_wheel_member_names_are_recognised() -> None:
     assert binary_member(["uven_native/_native.abi3.so", "uven_native/__init__.py"]) == "uven_native/_native.abi3.so"
     assert binary_member(["demo/_native.cp311-win_amd64.pyd"]) == "demo/_native.cp311-win_amd64.pyd"
     assert binary_member(["demo/__init__.py", "demo/_native.so", "other/_native.so"]) is None
+
+
+def test_load_binary_loads_this_machines_binary_under_the_native_name(tmp_path: Path) -> None:
+    if not _json.__file__.endswith(host_platform().extension):
+        pytest.skip("`_json` is not a separate binary in this Python")
+
+    shutil.copy(_json.__file__, tmp_path / host_platform().binary_name)
+
+    # `_json` has no `PyInit__native`, so the error shows the file was loaded under the name `_native`.
+    with pytest.raises(ImportError, match="PyInit__native"):
+        load_binary(tmp_path)
+
+
+def test_load_binary_ignores_other_platforms_binaries(tmp_path: Path) -> None:
+    other = next(platform for platform in PLATFORMS.values() if platform != host_platform())
+    (tmp_path / other.binary_name).write_bytes(b"binary")
+
+    with pytest.raises(ImportError, match="build it with build_native.py"):
+        load_binary(tmp_path)
