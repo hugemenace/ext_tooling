@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0 — 2026-10-19
+
+### Features
+
+- Install the slangc version that ext.toml pins in CI
+
 ## 1.5.0 — 2026-10-19
 
 ### Features
