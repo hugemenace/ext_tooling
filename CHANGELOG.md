@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0 — 2026-10-19
+
+### Features
+
+- Format Rust and Slang files, including their comments
+
 ## 1.4.0 — 2026-10-17
 
 ### Features
