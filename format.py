@@ -20,6 +20,7 @@ import subprocess
 from pathlib import Path
 from dataclasses import dataclass
 from lib.formatting.shared import Problem
+from lib.formatting.rust import format_rust
 from lib.formatting.length import check_length
 from lib.formatting.quotes import format_quotes
 from concurrent.futures import ThreadPoolExecutor
@@ -31,7 +32,18 @@ from lib.project import Project, ProjectError, load_project
 from lib.formatting.headers import COMMENT_PREFIXES, Banner, format_header
 
 
-STEPS = ("headers", "quotes", "imports", "spacing", "comments", "length")
+STEPS = ("headers", "rustfmt", "quotes", "imports", "spacing", "comments", "length")
+
+# Slang has no formatter, so a Slang file gets only the banner, the comment wrapping and the length check.
+STEP_SUFFIXES = {
+    "headers": set(COMMENT_PREFIXES),
+    "rustfmt": {".rs"},
+    "quotes": {".py"},
+    "imports": {".py"},
+    "spacing": {".py"},
+    "comments": {".py", ".rs", ".slang"},
+    "length": {".py", ".rs", ".slang"},
+}
 
 
 @dataclass(frozen=True)
@@ -39,6 +51,7 @@ class Settings:
     banner: Banner
     ruff: Path | None
     ruff_config: Path
+    rustfmt: Path | None
     steps: tuple[str, ...]
     year: int
 
@@ -60,11 +73,14 @@ def format_source(source: str, path: Path, settings: Settings) -> tuple[str, tup
     problems: list[tuple[str, Problem]] = []
 
     for step in settings.steps:
-        if step != "headers" and path.suffix != ".py":
+        if path.suffix not in STEP_SUFFIXES[step]:
             continue
 
         if step == "headers":
             result = format_header(source, path.suffix, settings.banner, settings.year)
+        elif step == "rustfmt":
+            assert settings.rustfmt is not None
+            result = format_rust(source, path, settings.rustfmt)
         elif step == "quotes":
             assert settings.ruff is not None
             result = format_quotes(source, path.as_posix(), settings.ruff, settings.ruff_config)
@@ -73,7 +89,7 @@ def format_source(source: str, path: Path, settings: Settings) -> tuple[str, tup
         elif step == "spacing":
             result = format_spacing(source)
         elif step == "comments":
-            result = format_comments(source)
+            result = format_comments(source, path.suffix)
         else:
             result = check_length(source)
 
@@ -111,8 +127,9 @@ def _format_file(path: Path, settings: Settings) -> Outcome:
     return Outcome(path, original, formatted, problems)
 
 
-def _settings(project: Project, steps: tuple[str, ...]) -> Settings:
+def _settings(project: Project, steps: tuple[str, ...], files: list[Path]) -> Settings:
     ruff: Path | None = project.venv_executable("ruff")
+    rustfmt = shutil.which("rustfmt")
 
     if not ruff.is_file():
         found = shutil.which("ruff")
@@ -121,10 +138,14 @@ def _settings(project: Project, steps: tuple[str, ...]) -> Settings:
     if "quotes" in steps and ruff is None:
         raise ProjectError("ruff isn't installed; run the bootstrap script first")
 
+    if "rustfmt" in steps and rustfmt is None and any(file.suffix in STEP_SUFFIXES["rustfmt"] for file in files):
+        raise ProjectError("rustfmt isn't installed; install Rust with rustup first")
+
     return Settings(
         banner=Banner(project.banner, project.name, project.tagline),
         ruff=ruff,
         ruff_config=project.tooling / "ruff.base.toml",
+        rustfmt=Path(rustfmt) if rustfmt else None,
         steps=steps,
         year=datetime.date.today().year,
     )
@@ -153,13 +174,12 @@ def main() -> int:
 
     try:
         project = load_project()
-        settings = _settings(project, steps)
+        files = candidate_files(project.root, [path.resolve() for path in arguments.paths])
+        settings = _settings(project, steps, files)
     except ProjectError as error:
         print(f"format: {error}", file=sys.stderr)
 
         return USAGE_ERROR
-
-    files = candidate_files(project.root, [path.resolve() for path in arguments.paths])
 
     with ThreadPoolExecutor(max_workers=os.cpu_count()) as executor:
         outcomes = list(executor.map(_format_file, files, [settings] * len(files)))

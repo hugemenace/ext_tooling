@@ -17,8 +17,8 @@ from lib.formatting.headers import Banner, format_header
 SENTENCE = "The quick brown fox jumps over the lazy dog."
 
 
-def formatted(source: str) -> str:
-    return format_comments(source).source
+def formatted(source: str, suffix: str = ".py") -> str:
+    return format_comments(source, suffix).source
 
 
 def comment(sentences: int, indent: str = "") -> str:
@@ -98,3 +98,61 @@ def test_the_banner_is_left_alone() -> None:
     source = format_header("# body\n# text\n", ".py", banner, 2026).source
 
     assert formatted(source) == source.replace("# body\n# text\n", "# body text\n")
+
+
+def test_rust_and_slang_comments_wrap_like_python() -> None:
+    source = "fn f() {\n    // Two short\n    // lines.\n}\n"
+
+    assert formatted(source, ".rs") == "fn f() {\n    // Two short lines.\n}\n"
+    assert formatted(source, ".slang") == "fn f() {\n    // Two short lines.\n}\n"
+
+
+def test_doc_comments_are_wrapped_apart_from_plain_comments() -> None:
+    source = "//! Module\n//! notes.\n/// Item\n/// notes.\n// Plain\n// notes.\n//// not prose\n"
+
+    assert formatted(source, ".rs") == "//! Module notes.\n/// Item notes.\n// Plain notes.\n//// not prose\n"
+
+
+def test_laid_out_slash_comments_are_kept() -> None:
+    source = "// Usage:\n//   cargo run -- <dump>\n// - first\n//no space\n"
+
+    assert formatted(source, ".rs") == source
+
+
+def test_slashes_inside_strings_and_block_comments_are_ignored() -> None:
+    source = (
+        'let a = "\n// not\n// a comment\n";\n'
+        'let b = r#"a "quote\n// not\n// a comment\n"#;\n'
+        'let c = "\\"\n// not\n// a comment\n";\n'
+        "/* outer /* inner */\n// not\n// a comment\n*/\n"
+        "let d = '\"';\n"
+        'let e = r"\\";\n'
+        "// a\n// comment\n"
+    )
+
+    assert formatted(source, ".rs") == source.replace("// a\n// comment\n", "// a comment\n")
+
+
+def test_a_lifetime_does_not_start_a_character() -> None:
+    source = "fn f<'a>(x: &'a str) {}\n// a\n// comment\n"
+
+    assert formatted(source, ".rs") == "fn f<'a>(x: &'a str) {}\n// a comment\n"
+
+
+def test_slang_block_comments_end_at_the_first_close() -> None:
+    source = "/* outer /* inner */\n// a\n// comment\n"
+
+    assert formatted(source, ".slang") == "/* outer /* inner */\n// a comment\n"
+
+
+def test_a_trailing_slash_comment_stays_put() -> None:
+    source = "let x = 1; // a trailing\n// comment stays put\n"
+
+    assert formatted(source, ".rs") == source
+
+
+def test_the_slang_banner_is_left_alone() -> None:
+    banner = Banner("ART\n", "Name", "A tagline")
+    source = format_header("// body\n// text\n", ".slang", banner, 2026).source
+
+    assert formatted(source, ".slang") == source.replace("// body\n// text\n", "// body text\n")

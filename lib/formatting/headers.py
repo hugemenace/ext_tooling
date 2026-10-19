@@ -18,7 +18,7 @@ from .shared import FIRST_LINE, TOP_LEVEL_BLANK_LINES, Problem, StepResult
 
 HOLDERS = "Tristan S. & Ian J. (Huge Menace)"
 COPYRIGHT = re.compile(r"Copyright \(C\) (?P<year>\d{4}) ")
-COMMENT_PREFIXES = {".py": "#", ".sh": "#", ".rs": "//", ".js": "//"}
+COMMENT_PREFIXES = {".py": "#", ".sh": "#", ".rs": "//", ".js": "//", ".slang": "//"}
 
 # `rustfmt` allows at most one blank line in a row, so Rust files have one blank line after the banner instead of two.
 BLANK_LINES_AFTER = {".rs": 1}

@@ -118,13 +118,15 @@ Ignore rules for one repository go in a `.gitignore` inside the folder they appl
 
 - **Line width** is 120 columns. Don't wrap lines that fit.
 - **Comments** that run over one line are wrapped onto the fewest lines that fit, with the lines as even as possible, so none trails off with a word or two.
-  - `format.py` rewraps each block of comment lines at the same indent as one paragraph. A bare `#` line separates paragraphs.
+  - `format.py` rewraps each block of comment lines at the same indent as one paragraph, in Python, Rust and Slang. A bare `#` or `//` line separates paragraphs.
   - Lines it can't reflow keep their layout: indented text, list items (`- `, `* `, `1. `) and directives such as `# pyright:`.
 - **Indentation** is 4 spaces in every file type. The shared `.editorconfig` also sets LF line endings, a final newline and no trailing whitespace.
 - **Quotes** are double quotes, including dictionary keys and Blender enum values (`{"FINISHED"}`). A string switches to single quotes only when it contains a double quote.
-- **Banner header.** Every `.py`, `.rs`, `.js` and `.sh` file starts with the repository's ASCII banner, a `<name>: <tagline>` line and the copyright line, ending in `~~~`. Two blank lines follow it, or one in Rust, where rustfmt allows no more.
+- **Banner header.** Every `.py`, `.rs`, `.slang`, `.js` and `.sh` file starts with the repository's ASCII banner, a `<name>: <tagline>` line and the copyright line, ending in `~~~`. Two blank lines follow it, or one in Rust, where rustfmt allows no more.
   - `format.py` inserts and checks it from `ext.toml`, so don't hand-edit it.
   - The copyright year is the year the file was created. The check leaves an existing year alone.
+- **Rust** is formatted by rustfmt, which `format.py` runs with each crate's `rustfmt.toml` and edition.
+- **Slang** has no formatter, so `format.py` only adds its banner, wraps its comments and checks its line length.
 
 ### Blank Lines
 

@@ -49,6 +49,13 @@ def test_rust_files_use_line_comments_and_one_blank_line() -> None:
     assert result.source.endswith("// ~~~\n\nuse pyo3::prelude::*;\n")
 
 
+def test_slang_files_use_line_comments_and_two_blank_lines() -> None:
+    result = format_header("module gpu;\n", ".slang", BANNER, 2027)
+
+    assert result.source.startswith("// ABC\n//  DEF\n")
+    assert result.source.endswith("// ~~~\n\n\nmodule gpu;\n")
+
+
 def test_shebang_stays_first() -> None:
     result = format_header("#!/bin/sh\necho hi\n", ".sh", BANNER, 2027)
 
