@@ -43,6 +43,7 @@ class Project:
     include: tuple[str, ...] = ()
     pre_build: str | None = None
     blender_tests: bool = False
+    slangc: str | None = None
 
     @property
     def is_tooling(self) -> bool:
@@ -92,6 +93,7 @@ def load_project(start: Path | None = None) -> Project:
         include=_string_tuple(config, "include"),
         pre_build=_optional(config, "pre_build", str, None),
         blender_tests=_optional(config, "blender_tests", bool, False),
+        slangc=_optional(config, "slangc", str, None),
     )
 
 

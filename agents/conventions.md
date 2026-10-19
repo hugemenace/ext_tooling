@@ -24,7 +24,7 @@ A repository named `ext_<name>` is checked out or mounted as a folder named `<na
 <add-on>/
 ├── __init__.py               METADATA and the common.registration bootstrap
 ├── blender_manifest.toml
-├── ext.toml                  tooling config: banner, year, crates, platforms, include, pre_build
+├── ext.toml                  tooling config: banner, year, crates, platforms, include, pre_build, slangc
 ├── README.md                 written from tooling/templates/README.md.template
 ├── AGENTS.md
 ├── CLAUDE.md                 imports AGENTS.md
@@ -66,6 +66,7 @@ Run these from the repository root. In `ext_tooling` itself the scripts are at t
 | Format | `python tooling/format.py [--check \| --diff] [--only <steps>] [paths…]` |
 | Run every check | `python tooling/check.py [--only <checks> \| --skip <checks>]` |
 | Install the minimum and latest Blender (Linux), printing their variables | `python tooling/install_blender.py --into <folder>` |
+| Install the `slangc` that `ext.toml` pins (Linux), printing its folder | `python tooling/install_slangc.py --into <folder>` |
 | Build the native modules for this machine | `python tooling/build_native.py [--platform <name>]` |
 | Build the extension zips into `dist/` | `python tooling/package.py [--platform <name>] [--combined]` |
 | Release | `python tooling/release.py [patch \| minor \| major \| X.Y.Z] [--dry-run] [--yes] [--push]` |

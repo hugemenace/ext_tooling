@@ -98,6 +98,13 @@ def test_blender_tests_must_be_a_boolean(tmp_path: Path) -> None:
         load_project(tmp_path)
 
 
+def test_slangc_is_read_when_pinned(tmp_path: Path) -> None:
+    assert load_project(make_project(tmp_path / "plain")).slangc is None
+    assert load_project(make_project(tmp_path / "pinned", config='year = 2026\nslangc = "2026.18.2"\n')).slangc == (
+        "2026.18.2"
+    )
+
+
 def test_root_is_found_from_a_subdirectory(tmp_path: Path) -> None:
     make_project(tmp_path)
     nested = tmp_path / "modules" / "core"

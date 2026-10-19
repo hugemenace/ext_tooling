@@ -45,6 +45,7 @@ The repositories that use it are [ext_relay](https://github.com/hugemenace/ext_r
    | `include` | Patterns for the tracked files that go in the extension zip. They must cover `blender_manifest.toml` and `__init__.py`. Files in any `tooling`, `tests` or `__pycache__` folder are always left out |
    | `pre_build` | A Python script to run before each native build |
    | `blender_tests` | `true` when the tests run Blender, so CI installs it. Extensions and this repository always get it |
+   | `slangc` | The Slang compiler version the tests compile shaders with, such as `"2026.18.2"`, so CI installs it |
    | `name`, `tagline` | Only for a repository without a `blender_manifest.toml`. An extension takes them from its manifest |
 
 3. Run `python tooling/sync.py` to copy in the shared configs and the CI workflow, then `python tooling/bootstrap.py --hook` to set up `.venv`.
@@ -63,7 +64,7 @@ Run them from the repository root.
 | Build the extension zips into `dist/` | `python tooling/package.py [--platform <name>]` |
 | Release | `python tooling/release.py [patch \| minor \| major \| X.Y.Z] [--dry-run]` |
 
-Each script's `--help` lists the rest of its options. The smoke test and packaging find Blender through the `BLENDER_MIN` and `BLENDER_LATEST` environment variables. On Linux, `python tooling/install_blender.py --into <folder>` downloads both builds and prints those variables.
+Each script's `--help` lists the rest of its options. The smoke test and packaging find Blender through the `BLENDER_MIN` and `BLENDER_LATEST` environment variables. On Linux, `python tooling/install_blender.py --into <folder>` downloads both builds and prints those variables, and `python tooling/install_slangc.py --into <folder>` downloads the pinned `slangc` and prints the folder to add to `PATH`.
 
 ### CI
 

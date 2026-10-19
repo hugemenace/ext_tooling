@@ -45,6 +45,7 @@ jobs:
       matrix: ${{ steps.plan.outputs.matrix }}
       extension: ${{ steps.plan.outputs.extension }}
       blender: ${{ steps.plan.outputs.blender }}
+      slangc: ${{ steps.plan.outputs.slangc }}
     steps:
       - &app-token
         name: Create the app token
@@ -80,6 +81,13 @@ jobs:
           extension=$([ -f blender_manifest.toml ] && echo true || echo false)
           blender=$(python "$tooling/install_blender.py" --needed)
 
+          # A repository whose tooling predates `install_slangc.py` cannot pin slangc.
+          if [ -f "$tooling/install_slangc.py" ]; then
+            slangc=$(python "$tooling/install_slangc.py" --needed)
+          else
+            slangc=false
+          fi
+
           if [ -n "$VERSION" ]; then
             publish=prerelease
           elif [ "$GITHUB_REF_TYPE" = tag ]; then
@@ -102,6 +110,7 @@ jobs:
             echo "matrix=$matrix"
             echo "extension=$extension"
             echo "blender=$blender"
+            echo "slangc=$slangc"
           } >> "$GITHUB_OUTPUT"
 
   build:
@@ -173,6 +182,13 @@ jobs:
           sudo apt-get install --yes --quiet --no-install-recommends \
             libgl1 libsm6 libx11-6 libxext6 libxfixes3 libxi6 libxkbcommon0 libxrender1
           python "$TOOLING/install_blender.py" --into "$RUNNER_TOOL_CACHE/blender" >> "$GITHUB_ENV"
+
+      # The builds use the committed shader output, so only the checks need slangc.
+      - name: Install slangc
+        if: needs.plan.outputs.slangc == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python "$TOOLING/install_slangc.py" --into "$RUNNER_TOOL_CACHE/slang" >> "$GITHUB_PATH"
 
       - name: Set up the development environment
         run: python "$TOOLING/bootstrap.py"
