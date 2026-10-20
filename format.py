@@ -41,9 +41,13 @@ STEP_SUFFIXES = {
     "quotes": {".py"},
     "imports": {".py"},
     "spacing": {".py"},
-    "comments": {".py", ".rs", ".slang"},
+    "comments": {".py", ".rs", ".slang", ".toml", ".yml", ".yaml"},
     "length": {".py", ".rs", ".slang"},
 }
+
+FORMATTED_SUFFIXES = set().union(*STEP_SUFFIXES.values())
+
+TEMPLATE_SUFFIX = ".template"
 
 
 @dataclass(frozen=True)
@@ -68,16 +72,23 @@ class Outcome:
         return self.original != self.formatted
 
 
+# `sync.py` copies a template into other repositories as the file it names, such as
+# `ci.yml`. So a template is formatted as that file, which keeps each copy formatted.
+def format_suffix(path: Path) -> str:
+    return Path(path.stem).suffix if path.suffix == TEMPLATE_SUFFIX else path.suffix
+
+
 def format_source(source: str, path: Path, settings: Settings) -> tuple[str, tuple[tuple[str, Problem], ...]]:
     source = source.replace("\r\n", "\n")
+    suffix = format_suffix(path)
     problems: list[tuple[str, Problem]] = []
 
     for step in settings.steps:
-        if path.suffix not in STEP_SUFFIXES[step]:
+        if suffix not in STEP_SUFFIXES[step]:
             continue
 
         if step == "headers":
-            result = format_header(source, path.suffix, settings.banner, settings.year)
+            result = format_header(source, suffix, settings.banner, settings.year)
         elif step == "rustfmt":
             assert settings.rustfmt is not None
             result = format_rust(source, path, settings.rustfmt)
@@ -89,7 +100,7 @@ def format_source(source: str, path: Path, settings: Settings) -> tuple[str, tup
         elif step == "spacing":
             result = format_spacing(source)
         elif step == "comments":
-            result = format_comments(source, path.suffix)
+            result = format_comments(source, suffix)
         else:
             result = check_length(source)
 
@@ -115,7 +126,7 @@ def candidate_files(root: Path, paths: list[Path]) -> list[Path]:
         files = [file for file in files if any(file.is_relative_to(directory) for directory in directories)]
         files.extend(path for path in explicit if path not in files)
 
-    return sorted(file for file in files if file.suffix in COMMENT_PREFIXES and file.is_file())
+    return sorted(file for file in files if format_suffix(file) in FORMATTED_SUFFIXES and file.is_file())
 
 
 def _format_file(path: Path, settings: Settings) -> Outcome:

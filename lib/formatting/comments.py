@@ -30,8 +30,17 @@ LAID_OUT = re.compile(r"\s|[-*] |\d+[.)] |(?:pyright|type|noqa|fmt|ruff):")
 # from each other. A line that starts with four or more slashes is not prose.
 MARKERS = {"#": re.compile(r"#"), "//": re.compile(r"//[/!]?(?!/)")}
 
+# TOML and YAML files have no banner, so their comment marker is not in `COMMENT_PREFIXES`.
+PREFIXES = {**COMMENT_PREFIXES, ".toml": "#", ".yml": "#", ".yaml": "#"}
+YAML_SUFFIXES = {".yml", ".yaml"}
+
 # Rust nests block comments, and Slang ends a block comment at the first `*/`, as C does.
 NESTED_BLOCK_COMMENTS = {".rs"}
+
+TOML_MULTILINE_QUOTES = ('"""', "'''")
+
+# A YAML block scalar starts with `|` or `>` at the end of a line, with optional chomping and indentation indicators.
+BLOCK_SCALAR = re.compile(r"(?:^|\s)[|>][-+0-9]*$")
 
 RAW_STRING = re.compile(r"[bc]?r(?P<hashes>#*)\"")
 CHARACTER = re.compile(r"'(?:\\[^']+|[^'\\])'")
@@ -78,10 +87,18 @@ def format_comments(source: str, suffix: str) -> StepResult:
 
 
 def _prose_comments(source: str, lines: list[str], suffix: str) -> dict[int, _Comment]:
-    prefix = COMMENT_PREFIXES[suffix]
+    prefix = PREFIXES[suffix]
     banner = _banner_length(lines, prefix)
-    found = _python_comments(source, lines) if suffix == ".py" else _slash_comments(lines, suffix)
     comments: dict[int, _Comment] = {}
+
+    if suffix == ".py":
+        found = _python_comments(source, lines)
+    elif suffix == ".toml":
+        found = _toml_comments(lines)
+    elif suffix in YAML_SUFFIXES:
+        found = _yaml_comments(lines)
+    else:
+        found = _slash_comments(lines, suffix)
 
     for row, indent, comment in found:
         prose = _prose(indent, comment, MARKERS[prefix])
@@ -115,6 +132,82 @@ def _slash_comments(lines: list[str], suffix: str) -> Iterator[tuple[int, str, s
             yield row, line[:len(line) - len(text)], text.rstrip()
         else:
             scanner.read(line)
+
+
+def _toml_comments(lines: list[str]) -> Iterator[tuple[int, str, str]]:
+    closing: str | None = None
+
+    for row, line in enumerate(lines, start=FIRST_LINE):
+        text = line.lstrip()
+
+        if closing is None and text.startswith("#"):
+            yield row, line[:len(line) - len(text)], text.rstrip()
+        else:
+            closing = _open_toml_string(line, closing)
+
+
+# A line that starts with `#` inside a multi-line string is part of the string. So this returns the closing quotes of
+# a multi-line string that is still open at the end of `line`, or `None`. `closing` is the string open before `line`.
+def _open_toml_string(line: str, closing: str | None) -> str | None:
+    index = 0
+
+    while index < len(line):
+        if closing is not None:
+            # A basic string escapes with a backslash, and a literal string has no escapes.
+            if closing == '"""' and line[index] == "\\":
+                index += 2
+            elif line.startswith(closing, index):
+                index += len(closing)
+                closing = None
+            else:
+                index += 1
+            continue
+
+        if line[index] == "#":
+            return None
+
+        quotes = next((quotes for quotes in TOML_MULTILINE_QUOTES if line.startswith(quotes, index)), None)
+
+        if quotes is not None:
+            closing = quotes
+            index += len(quotes)
+        elif line[index] in "\"'":
+            index = _one_line_string_end(line, index)
+        else:
+            index += 1
+
+    return closing
+
+
+def _one_line_string_end(line: str, start: int) -> int:
+    quote = line[start]
+    index = start + 1
+
+    while index < len(line) and line[index] != quote:
+        index += 2 if quote == '"' and line[index] == "\\" else 1
+
+    return index + 1
+
+
+# The lines of a block scalar are text, so a line in one that starts with `#` is not a YAML comment. A
+# block scalar continues while its lines are blank or indented further than the line that started it.
+def _yaml_comments(lines: list[str]) -> Iterator[tuple[int, str, str]]:
+    scalar_indent: int | None = None
+
+    for row, line in enumerate(lines, start=FIRST_LINE):
+        text = line.lstrip()
+        indent = len(line) - len(text)
+
+        if scalar_indent is not None:
+            if not text or indent > scalar_indent:
+                continue
+
+            scalar_indent = None
+
+        if text.startswith("#"):
+            yield row, line[:indent], text.rstrip()
+        elif BLOCK_SCALAR.search(text.split(" #")[0].rstrip()) is not None:
+            scalar_indent = indent
 
 
 def _banner_length(lines: list[str], prefix: str) -> int:

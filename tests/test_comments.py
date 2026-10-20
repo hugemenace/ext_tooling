@@ -9,6 +9,8 @@
 # ~~~
 
 
+from pathlib import Path
+from format import format_suffix
 from lib.formatting.shared import LINE_LIMIT
 from lib.formatting.comments import format_comments
 from lib.formatting.headers import Banner, format_header
@@ -156,3 +158,43 @@ def test_the_slang_banner_is_left_alone() -> None:
     source = format_header("// body\n// text\n", ".slang", banner, 2026).source
 
     assert formatted(source, ".slang") == source.replace("// body\n// text\n", "// body text\n")
+
+
+def test_toml_and_yaml_comments_wrap_like_python() -> None:
+    source = "# Two short\n# lines.\nkey = 1\n"
+
+    for suffix in (".toml", ".yml", ".yaml"):
+        assert formatted(source, suffix) == "# Two short lines.\nkey = 1\n"
+
+
+def test_hashes_inside_toml_strings_are_ignored() -> None:
+    source = (
+        'a = """\n# not\n# a comment\n"""\n'
+        "b = '''\n# not\n# a comment\n'''\n"
+        'c = """ \\""" \n# not\n# a comment\n"""\n'
+        "d = \"'''\" # a trailing comment with quotes '''\n"
+        "e = '\"\"\"'\n"
+        "# a\n# comment\n"
+    )
+
+    assert formatted(source, ".toml") == source.replace("# a\n# comment\n", "# a comment\n")
+
+
+def test_hashes_inside_yaml_block_scalars_are_ignored() -> None:
+    source = (
+        "run: |\n  # not\n  # a comment\n\n  echo\n"
+        "steps:\n  - run: >-  # a trailing comment\n      # not\n      # a comment\n"
+        "  # a\n  # comment\n"
+        "name: a|b\n# also a\n# comment\n"
+    )
+    expected = source.replace("  # a\n  # comment\n", "  # a comment\n").replace(
+        "# also a\n# comment\n", "# also a comment\n"
+    )
+
+    assert formatted(source, ".yml") == expected
+
+
+def test_a_template_is_formatted_as_the_file_it_names() -> None:
+    assert format_suffix(Path("templates/ci.yml.template")) == ".yml"
+    assert format_suffix(Path("templates/LICENSE.template")) == ""
+    assert format_suffix(Path("rust-toolchain.toml")) == ".toml"

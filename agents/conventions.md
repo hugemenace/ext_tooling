@@ -120,7 +120,9 @@ Ignore rules for one repository go in a `.gitignore` inside the folder they appl
 
 - **Line width** is 120 columns. Don't wrap lines that fit.
 - **Comments** that run over one line are wrapped onto the fewest lines that fit, with the lines as even as possible, so none trails off with a word or two.
-  - `format.py` rewraps each block of comment lines at the same indent as one paragraph, in Python, Rust and Slang. A bare `#` or `//` line separates paragraphs.
+  - `format.py` rewraps each block of comment lines at the same indent as one paragraph, in Python, Rust, Slang, TOML and YAML. A bare `#` or `//` line separates paragraphs.
+  - Lines inside strings are not comments, so they are left alone. That includes TOML's multi-line strings and YAML's block scalars, such as a `run: |` script in a workflow.
+  - A `.template` file is formatted as the file it becomes, so `ci.yml.template` is formatted as YAML.
   - Lines it can't reflow keep their layout: indented text, list items (`- `, `* `, `1. `) and directives such as `# pyright:`.
 - **Indentation** is 4 spaces in every file type. The shared `.editorconfig` also sets LF line endings, a final newline and no trailing whitespace.
 - **Quotes** are double quotes, including dictionary keys and Blender enum values (`{"FINISHED"}`). A string switches to single quotes only when it contains a double quote.

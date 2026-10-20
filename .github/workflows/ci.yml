@@ -1,6 +1,6 @@
-# This workflow runs every check on each push and pull request. A version tag also builds every platform and publishes
-# a GitHub release. A run given a version and rev publishes a prerelease. The other repositories call this workflow
-# from the `ci.yml` that `sync.py` writes, and it also runs on this repository's own pushes.
+# This workflow runs every check on each push and pull request. A version tag also builds every platform and
+# publishes a GitHub release. A run given a version and rev publishes a prerelease. The other repositories call
+# this workflow from the `ci.yml` that `sync.py` writes, and it also runs on this repository's own pushes.
 name: CI
 
 on:
@@ -27,16 +27,16 @@ defaults:
     shell: bash
 
 env:
-  # The organisation app reads the private submodules and triggers the extension repository's build. Pull requests
-  # from forks do not receive secrets, so they check out with the workflow's own token.
+  # The organisation app reads the private submodules and triggers the extension repository's build.
+  # Pull requests from forks do not receive secrets, so they check out with the workflow's own token.
   APP_ID: ${{ secrets.HM_APP_ID }}
   EXTENSION_REPOSITORY: ext_repository
 
 jobs:
   plan:
     name: Plan
-    # `release.py` pushes the release commit and its tag together. The tag's run checks the same commit, so the
-    # branch's run is skipped. Pull requests and manual runs have no head commit, so they always run.
+    # `release.py` pushes the release commit and its tag together. The tag's run checks the same commit, so
+    # the branch's run is skipped. Pull requests and manual runs have no head commit, so they always run.
     if: github.ref_type == 'tag' || !startsWith(github.event.head_commit.message, 'chore(release):')
     runs-on: ubuntu-24.04
     outputs:
@@ -150,8 +150,8 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: native-${{ matrix.platform }}
-          # Including `ext.toml` makes the paths relative to the repository root,
-          # so each module is downloaded back beside its crate.
+          # Including `ext.toml` makes the paths relative to the repository
+          # root, so each module is downloaded back beside its crate.
           path: |
             ext.toml
             **/_native-${{ matrix.platform }}.*
