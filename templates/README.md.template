@@ -3,7 +3,7 @@ The README template for every Huge Menace extension repository. sync.py doesn't 
 
 - Keep the sections below, in this order, with these headings.
 - Replace {name}, {tagline}, {id} and {repository}: the manifest's name, tagline and ID, and the repository's name, such as ext_relay.
-- Sections marked "Add-ons only" are left out of the shared repositories (ext_tooling, ext_common, ext_predict_pro). Those say instead which repositories use them, and how, under "Using It".
+- Sections marked "Add-ons only" are left out of the shared repositories (ext_tooling, ext_common). Those say instead which repositories use them, and how, under "Using It".
 - Replace every comment like this one, and delete this one.
 - Write for users first. Links point to public pages only.
 -->
@@ -57,7 +57,7 @@ Blender doesn't update an extension installed from disk. Install the next releas
 ## Using It
 
 <!-- Add-ons: where to find it in Blender (menus, panels, shortcuts), then the main workflows, briefly. Link to longer documentation if there is any.
-     Shared repositories: which repositories use it, where it is mounted (common/, predict_pro/, tooling/), and how to add it to a new one. -->
+     Shared repositories: which repositories use it, where it is mounted (common/, tooling/), and how to add it to a new one. -->
 
 ## Reporting Issues
 

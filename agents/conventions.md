@@ -1,6 +1,6 @@
 # Huge Menace Conventions
 
-These conventions apply to every Huge Menace extension repository: the add-ons (`ext_relay`, `ext_uven`, `ext_select_pro`) and the shared repositories (`ext_tooling`, `ext_common`, `ext_predict_pro`, `ext_repository`). They are written for anyone changing the code, people and coding agents alike.
+These conventions apply to every Huge Menace extension repository: the add-ons (`ext_relay`, `ext_uven`, `ext_select_pro`) and the shared repositories (`ext_tooling`, `ext_common`, `ext_repository`). They are written for anyone changing the code, people and coding agents alike.
 
 Every repository follows the same style and naming, with no exceptions for older code. Each repository's `AGENTS.md` covers what is specific to it: its architecture, and any edge cases these conventions don't settle. Where the two disagree, the repository's `AGENTS.md` wins.
 
@@ -33,11 +33,10 @@ A repository named `ext_<name>` is checked out or mounted as a folder named `<na
 │   └── native/               the native group: Rust crate and typed stubs (add-ons with a native module)
 ├── tests/                    pytest, never shipped
 ├── common/                   ← ext_common (submodule)
-├── predict_pro/              ← ext_predict_pro (submodule, Select Pro only)
 └── tooling/                  ← ext_tooling (submodule, never shipped)
 ```
 
-**Submodules are owned by their own repositories.** Don't edit `common/`, `predict_pro/` or `tooling/` from inside an add-on. Make the change in that repository, tag a release there, then move the add-on's submodule to the new tag:
+**Submodules are owned by their own repositories.** Don't edit `common/` or `tooling/` from inside an add-on. Make the change in that repository, tag a release there, then move the add-on's submodule to the new tag:
 
 ```
 git -C tooling fetch origin tag v1.2.0
@@ -195,7 +194,7 @@ Ignore rules for one repository go in a `.gitignore` inside the folder they appl
 - **Private methods** start with `_`.
   - Blender's own callbacks keep their names: `poll`, `invoke`, `execute`, `modal`, `draw`, `register` and `unregister`.
   - Every other method that is only called from inside its class hierarchy is private, including hooks a base class calls on its subclasses (`_on_invoke`).
-- **Blender names.** `<prefix>` is the extension ID: `relay`, `uven` or `select_pro`. `<PREFIX>` and `<Prefix>` are the same in upper case and PascalCase: `SELECT_PRO`, `SelectPro`. Shared code such as `predict_pro` takes its host's prefix from the `Host` record.
+- **Blender names.** `<prefix>` is the extension ID: `relay`, `uven` or `select_pro`. `<PREFIX>` and `<Prefix>` are the same in upper case and PascalCase: `SELECT_PRO`, `SelectPro`.
 
   | Thing | Pattern | Example |
   |---|---|---|
@@ -243,7 +242,7 @@ Ignore rules for one repository go in a `.gitignore` inside the folder they appl
 
 Registration is automatic, through `common.registration`. Nothing keeps a hand-written list of groups or modules.
 
-- **A group** is a subpackage of `modules/`, or any package registered the same way, such as `predict_pro`. `discover_groups` finds groups and orders them by their `ORDER` constant, then by name.
+- **A group** is a subpackage of `modules/`. `discover_groups` finds groups and orders them by their `ORDER` constant, then by name.
 - **The group's `__init__.py`** is the same short file in every group. Copy an existing one rather than writing it from memory. It:
   - sets `ORDER` (default `0`);
   - builds `REGISTERABLES` with `discover_registerables(__path__, __name__)`;
@@ -269,7 +268,6 @@ Registration is automatic, through `common.registration`. Nothing keeps a hand-w
 | -70 | `preferences`: registers the class, then loads the preference store |
 | -60 | `properties` |
 | -50 | `lib` |
-| -30 | `predict_pro` |
 | -25 | `core` |
 | 0 | feature groups and `ui` |
 | 100 | `postload`: keymaps and anything else that binds to registered operators |

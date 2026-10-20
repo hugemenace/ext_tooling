@@ -24,7 +24,7 @@ Every Huge Menace extension repository mounts this one as its `tooling/` submodu
 
 ## Using It
 
-The repositories that use it are [ext_relay](https://github.com/hugemenace/ext_relay), [ext_select_pro](https://github.com/hugemenace/ext_select_pro), [ext_uven](https://github.com/hugemenace/ext_uven), [ext_common](https://github.com/hugemenace/ext_common) and [ext_predict_pro](https://github.com/hugemenace/ext_predict_pro).
+The repositories that use it are [ext_relay](https://github.com/hugemenace/ext_relay), [ext_select_pro](https://github.com/hugemenace/ext_select_pro), [ext_uven](https://github.com/hugemenace/ext_uven) and [ext_common](https://github.com/hugemenace/ext_common).
 
 ### Adding It to a Repository
 
