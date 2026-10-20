@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.1 — 2026-10-20
+
+### Bug Fixes
+
+- Stop a release early if its tag exists, and report git errors without a traceback
+
 ## 1.6.0 — 2026-10-19
 
 ### Features
