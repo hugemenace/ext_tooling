@@ -306,6 +306,27 @@ Groups reload after the groups before them have registered. That ordering is wha
 - **Polls.** Every operator that needs the native module checks that it is available in `poll`, with a poll message saying why it isn't.
 - **Typed stubs** for the native module are declared in `modules/native/__init__.py`, under `if TYPE_CHECKING:`. Keep them in step with the Rust API.
 - **Python tests** load the binary with `tooling.lib.native.load_binary(<crate folder>)`, since the add-on's package imports `bpy`. So `tests/` is not a package: `tests/pytest.ini` sets `addopts = --import-mode=importlib` and `pythonpath = ..`, which puts the repository root on the path. Build the native module before running them.
+- **Blender tests** run the add-on in a background Blender, through `tooling/lib/blender_session.py`.
+  - `install(root, blender, folder, helpers)` zips the working tree as `package.py` would, with this machine's native module, and installs it into a throwaway profile. It runs once per Blender, in a session fixture in `tests/conftest.py`:
+
+    ```python
+    from tooling.lib.blender_session import BLENDERS, SKIP_REASON, Session, install
+
+    ROOT = Path(__file__).resolve().parents[1]
+    HELPERS = [ROOT / "tests" / "<id>_scenes.py"]
+    SKIPPED = [pytest.param(None, marks=pytest.mark.skip(reason=SKIP_REASON))]
+
+
+    @pytest.fixture(scope="session", params=BLENDERS or SKIPPED)
+    def blender(request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory) -> Session:
+        variable = str(request.param)
+
+        return install(ROOT, os.environ[variable], tmp_path_factory.mktemp(variable.lower()), HELPERS)
+    ```
+
+  - `run(session, script, folder)` runs a script with the add-on enabled. The script has `tooling/lib/blender_scenes.py` imported as `scenes`, and each of the add-on's `helpers` imported by its file name. It returns what the script passed to `scenes.record`, and the errors the operators it called reported.
+  - `scenes` calls operators, reads poll messages, snapshots what the add-on registers, draws every panel, menu and preferences tab into a recorder that checks the names they use, and drives modal operators. Helpers that only one add-on needs, such as building its test meshes, go in its own helper module.
+  - To measure the add-on's coverage, set `EXT_TEST_COVERAGE` to a folder holding the `coverage` package.
 - **Rust tests** run with `cargo test --no-default-features`. Every crate makes pyo3's `extension-module` a default feature (`[features] default = ["extension-module"]`), never a fixed pyo3 feature. When it is on, the test harness can't link against Python.
 - **ABI.** Crates build against `abi3-py311`, which matches Blender 4.5's Python.
 
