@@ -78,7 +78,7 @@ python tooling/check.py
 - `bootstrap.py` needs Python 3.12 or newer. It creates `.venv` with the development dependencies, and `--hook` installs a hook that checks commit messages.
 - `check.py` runs every check a release needs. The smoke test needs `BLENDER_MIN` and `BLENDER_LATEST` set to Blender 4.5.0 and the latest release. Leave it out with `--skip smoke`.
 
-<!-- Add-ons with a native module: building it needs Rust, and `python tooling/build_native.py` builds it for this machine. -->
+<!-- Add-ons with a native module: building it needs rustup, which installs the Rust release that `rust-toolchain.toml` pins, and `python tooling/build_native.py` builds it for this machine. -->
 <!-- Add-ons only: -->
 To try your changes in Blender, link the repository into Blender's `extensions/user_default/` folder as `{id}`, then enable it in **Preferences › Add-ons**.
 

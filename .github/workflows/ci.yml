@@ -131,6 +131,13 @@ jobs:
       - *checkout
       - *python
 
+      # `sync.py` writes the toolchain file in every repository with a crate. With no arguments, `rustup` installs
+      # the release the file pins, with its components, and every later `rustup` and `cargo` command uses it.
+      - &rust
+        name: Install the pinned Rust release
+        if: hashFiles('rust-toolchain.toml') != ''
+        run: rustup toolchain install
+
       - name: Install the Rust target and maturin
         run: |
           rustup target add "${{ matrix.target }}"
@@ -167,6 +174,7 @@ jobs:
       - *app-token
       - *checkout
       - *python
+      - *rust
 
       - name: Download the native modules
         if: needs.build.result == 'success'

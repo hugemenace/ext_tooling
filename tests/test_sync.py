@@ -13,7 +13,7 @@ import pytest
 
 from pathlib import Path
 from lib.project import TOOLING_DIRECTORY, ProjectError, load_project
-from sync import WORKFLOW, Target, render, targets, is_stale, write_text, with_release_profile
+from sync import WORKFLOW, RUST_TOOLCHAIN, Target, render, targets, is_stale, write_text, with_release_profile
 
 
 PROFILE = '[profile.release]\nlto = true\nstrip = "symbols"\n'
@@ -118,6 +118,18 @@ def test_crate_without_cargo_toml_is_an_error(tmp_path: Path) -> None:
 
     with pytest.raises(ProjectError, match="has no Cargo.toml"):
         targets(load_project(tmp_path))
+
+
+def test_the_rust_toolchain_is_pinned_at_the_root_only_with_crates(tmp_path: Path) -> None:
+    without_crates = make_project(tmp_path / "plain")
+    with_crates = make_project(tmp_path / "native", config='year = 2026\ncrates = ["native"]\n')
+    write_text(with_crates / "native" / "Cargo.toml", '[package]\nname = "native"\n')
+
+    def toolchains(root: Path) -> list[Path]:
+        return [target.path for target in targets(load_project(root)) if target.path.name == RUST_TOOLCHAIN]
+
+    assert toolchains(without_crates) == []
+    assert toolchains(with_crates) == [with_crates / RUST_TOOLCHAIN]
 
 
 def test_license_is_rendered_from_the_project(tmp_path: Path) -> None:

@@ -19,7 +19,7 @@ Every Huge Menace extension repository mounts this one as its `tooling/` submodu
 ## Requirements
 
 - Python 3.12 or newer, and git.
-- Rust, for repositories with a native module. `bootstrap.py` installs maturin.
+- rustup, for repositories with a native module. It installs the Rust release that `rust-toolchain.toml` pins, and `bootstrap.py` installs maturin.
 - Blender 4.5.0 and the latest Blender release, for packaging and the smoke test.
 
 ## Using It

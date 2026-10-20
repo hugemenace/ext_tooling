@@ -24,6 +24,7 @@ CONFIGS_DIRECTORY = Path(__file__).resolve().parent / "configs"
 TEMPLATES_DIRECTORY = Path(__file__).resolve().parent / "templates"
 RUST_DIRECTORY = CONFIGS_DIRECTORY / "rust"
 RUST_FILES = ("rustfmt.toml", "clippy.toml")
+RUST_TOOLCHAIN = "rust-toolchain.toml"
 SEEDED_FILES = ("pyrightconfig.json", "ruff.toml")
 WORKFLOW = Path(".github") / "workflows" / "ci.yml"
 RELEASE_PROFILE = re.compile(r"^\[profile\.release\]\n(?:[^\[\n].*\n?|\n)*", re.MULTILINE)
@@ -107,6 +108,11 @@ def _rust(project: Project) -> list[Target]:
 
         rust_targets.extend(Target(crate_directory / name, read_text(RUST_DIRECTORY / name)) for name in RUST_FILES)
         rust_targets.append(Target(cargo, with_release_profile(read_text(cargo), profile)))
+
+    # rustup reads the toolchain file from the working directory and every folder above it, so the
+    # copy at the root covers every crate, and also CI's `rustup` commands, which run from the root.
+    if project.crates:
+        rust_targets.append(Target(project.root / RUST_TOOLCHAIN, read_text(RUST_DIRECTORY / RUST_TOOLCHAIN)))
 
     return rust_targets
 

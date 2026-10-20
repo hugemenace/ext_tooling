@@ -100,7 +100,8 @@ Run `format.py` and basedpyright over any file you touch before handing work bac
 - `.editorconfig`, `.gitattributes`, `.gitignore` and `.vscode/settings.json`;
 - `LICENSE` (filled in from the project's name and tagline), `gpl-3.0.txt` and `.github/` (funding, issue and PR templates);
 - `.github/workflows/ci.yml`, which calls the shared workflow in `ext_tooling`;
-- for each crate in `ext.toml`: `rustfmt.toml`, `clippy.toml` and the `[profile.release]` table of `Cargo.toml`.
+- for each crate in `ext.toml`: `rustfmt.toml`, `clippy.toml` and the `[profile.release]` table of `Cargo.toml`;
+- if `ext.toml` lists a crate, `rust-toolchain.toml` at the root, which pins the Rust release that every machine and CI use.
 
 Ignore rules for one repository go in a `.gitignore` inside the folder they apply to. `pyrightconfig.json` and `ruff.toml` are created once by `sync.py` and then belong to the repository: they extend the shared base, leave out `tooling` and every other submodule (each is checked in its own repository), and add only what the repository needs.
 
