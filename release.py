@@ -48,6 +48,10 @@ class Plan:
     edits: tuple[Edit, ...]
     unconventional: tuple[str, ...]
 
+    @property
+    def tag(self) -> str:
+        return f"v{self.version}"
+
 
 def plan_release(project: Project, requested: str | None, today: datetime.date) -> Plan:
     tag = latest_stable_tag(project.root)
@@ -80,7 +84,13 @@ def release_notes(project: Project, requested: str, today: datetime.date) -> str
     return notes(plan_release(project, requested, today).section)
 
 
-def check_preconditions(project: Project, skip_checks: bool) -> None:
+def check_preconditions(project: Project, plan: Plan, skip_checks: bool, push: bool) -> None:
+    if _git(project.root, "tag", "--list", plan.tag).strip():
+        raise ReleaseError(f"{plan.tag} already exists")
+
+    if push and _git(project.root, "ls-remote", "--tags", "origin", f"refs/tags/{plan.tag}").strip():
+        raise ReleaseError(f"{plan.tag} already exists on origin")
+
     if _git(project.root, "status", "--porcelain", "--untracked-files=no").strip():
         raise ReleaseError("The working tree has uncommitted changes")
 
@@ -116,23 +126,41 @@ def undo(plan: Plan) -> None:
 
 
 def commit_and_tag(project: Project, plan: Plan, push: bool) -> list[str]:
-    tag = f"v{plan.version}"
-    _git(project.root, "add", "--", *(str(edit.path) for edit in plan.edits))
-    _git(project.root, "commit", "--quiet", "--message", f"chore(release): {plan.version}")
-    _git(project.root, "tag", "--annotate", tag, "--message", str(plan.version))
-    tags = [tag]
-    refs = ["HEAD", tag]
+    paths = [str(edit.path) for edit in plan.edits]
 
-    # Other repositories call the shared workflows at the major version's tag,
-    # such as `v1`, so a tooling release moves that tag to the new commit.
-    if project.is_tooling:
-        major_tag = f"v{plan.version.major}"
-        _git(project.root, "tag", "--force", major_tag)
-        tags.append(major_tag)
-        refs.append(f"+refs/tags/{major_tag}")
+    try:
+        _git(project.root, "add", "--", *paths)
+        _git(project.root, "commit", "--quiet", "--message", f"chore(release): {plan.version}")
+    except ReleaseError as error:
+        _git(project.root, "reset", "--quiet", "--", *paths)
+        undo(plan)
+
+        raise ReleaseError(f"Couldn't commit, so the release was undone:\n{error}") from error
+
+    tags = [plan.tag]
+    refs = ["HEAD", plan.tag]
+
+    try:
+        _git(project.root, "tag", "--annotate", plan.tag, "--message", str(plan.version))
+
+        # Other repositories call the shared workflows at the major version's tag,
+        # such as `v1`, so a tooling release moves that tag to the new commit.
+        if project.is_tooling:
+            major_tag = f"v{plan.version.major}"
+            _git(project.root, "tag", "--force", major_tag)
+            tags.append(major_tag)
+            refs.append(f"+refs/tags/{major_tag}")
+    except ReleaseError as error:
+        raise ReleaseError(f"Committed {plan.version}, but couldn't tag it:\n{error}") from error
 
     if push:
-        _git(project.root, "push", "--atomic", "origin", *refs)
+        try:
+            _git(project.root, "push", "--atomic", "origin", *refs)
+        except ReleaseError as error:
+            raise ReleaseError(
+                f"Committed and tagged {' and '.join(tags)}, but couldn't push:\n{error}\n"
+                f"Once that's fixed, push with: git push --atomic origin {' '.join(refs)}"
+            ) from error
 
     return tags
 
@@ -193,7 +221,12 @@ def _write(path: Path, text: str) -> None:
 
 
 def _git(root: Path, *arguments: str) -> str:
-    return subprocess.run(["git", *arguments], cwd=root, check=True, capture_output=True, text=True).stdout
+    result = subprocess.run(["git", *arguments], cwd=root, capture_output=True, text=True)
+
+    if result.returncode != 0:
+        raise ReleaseError(result.stderr.strip() or f"git {arguments[0]} exited with {result.returncode}")
+
+    return result.stdout
 
 
 def _parse_arguments() -> argparse.Namespace:
@@ -219,7 +252,7 @@ def _review(project: Project, plan: Plan) -> bool:
     print("\nEdit CHANGELOG.md now if the section needs rewording.")
 
     try:
-        input(f"Press Enter to commit and tag v{plan.version}, or Ctrl+C to undo everything. ")
+        input(f"Press Enter to commit and tag {plan.tag}, or Ctrl+C to undo everything. ")
     except (KeyboardInterrupt, EOFError):
         print()
 
@@ -244,10 +277,14 @@ def main() -> int:
 
             return SUCCESS
 
-        check_preconditions(project, arguments.skip_checks or arguments.dry_run)
         plan = plan_release(project, arguments.version, datetime.date.today())
+        check_preconditions(project, plan, arguments.skip_checks or arguments.dry_run, arguments.push)
     except (ProjectError, ReleaseError, VersionError) as error:
         print(f"release: {error}", file=sys.stderr)
+
+        return USAGE_ERROR
+    except subprocess.CalledProcessError as error:
+        print(f"release: {error.stderr.strip() or error}", file=sys.stderr)
 
         return USAGE_ERROR
 
@@ -271,7 +308,13 @@ def main() -> int:
 
         return FAILURE
 
-    tags = commit_and_tag(project, plan, arguments.push)
+    try:
+        tags = commit_and_tag(project, plan, arguments.push)
+    except ReleaseError as error:
+        print(f"release: {error}", file=sys.stderr)
+
+        return FAILURE
+
     print(f"Committed and tagged {' and '.join(tags)}{', and pushed' if arguments.push else ''}.")
 
     return SUCCESS

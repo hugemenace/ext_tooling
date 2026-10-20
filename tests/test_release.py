@@ -9,6 +9,7 @@
 # ~~~
 
 
+import stat
 import pytest
 import datetime
 import subprocess
@@ -19,7 +20,7 @@ from sync import write_text
 from lib.project import load_project
 from lib.commits import message_problem, parse_subject
 from lib.changelog import EMPTY, bump_for, section, with_section
-from release import ReleaseError, apply, undo, plan_release, release_notes, commit_and_tag
+from release import ReleaseError, apply, undo, plan_release, release_notes, commit_and_tag, check_preconditions
 from lib.versions import (
     Version, VersionError, stamp_cargo, parse_version, stamp_manifest, stamp_metadata, stamp_cargo_lock,
 )
@@ -54,6 +55,16 @@ def repository(tmp_path: Path) -> Path:
     commit(tmp_path, "chore: start the project")
 
     return tmp_path
+
+
+@pytest.fixture
+def origin(repository: Path, tmp_path_factory: pytest.TempPathFactory) -> Path:
+    bare = tmp_path_factory.mktemp("origin")
+    git(bare, "init", "--quiet", "--bare", "--initial-branch", "main")
+    git(repository, "remote", "add", "origin", str(bare))
+    git(repository, "push", "--quiet", "origin", "main")
+
+    return bare
 
 
 def test_conventional_subjects_are_parsed() -> None:
@@ -210,3 +221,68 @@ def test_prerelease_tags_are_ignored(repository: Path) -> None:
     assert (plan.previous_tag, str(plan.version)) == ("v1.0.0", "1.1.0")
     assert "- Do something 2\n- Do something 3\n- Do something 4\n" in plan.section
     assert "Do something 1" not in plan.section
+
+
+def test_preconditions_refuse_uncommitted_changes(repository: Path) -> None:
+    commit(repository, "fix: keep shared data")
+    plan = plan_release(load_project(repository), None, TODAY)
+    write_text(repository / "__init__.py", INIT + "\n")
+
+    with pytest.raises(ReleaseError, match="uncommitted changes"):
+        check_preconditions(load_project(repository), plan, skip_checks=True, push=False)
+
+
+def test_an_existing_tag_stops_the_release_before_the_checks(repository: Path) -> None:
+    commit(repository, "feat: add the remesh stack")
+    git(repository, "tag", "v0.2.0")
+    git(repository, "reset", "--quiet", "--hard", "HEAD~1")
+    commit(repository, "feat: add the bevel stack")
+    project = load_project(repository)
+    plan = plan_release(project, None, TODAY)
+
+    with pytest.raises(ReleaseError, match="v0.2.0 already exists"):
+        check_preconditions(project, plan, skip_checks=False, push=False)
+
+
+def test_a_tag_on_origin_stops_a_pushed_release(repository: Path, origin: Path) -> None:
+    commit(repository, "feat: add the remesh stack")
+    git(repository, "tag", "v0.2.0")
+    git(repository, "push", "--quiet", "origin", "v0.2.0")
+    git(repository, "tag", "--delete", "v0.2.0")
+    project = load_project(repository)
+    plan = plan_release(project, None, TODAY)
+    check_preconditions(project, plan, skip_checks=True, push=False)
+
+    with pytest.raises(ReleaseError, match="v0.2.0 already exists on origin"):
+        check_preconditions(project, plan, skip_checks=True, push=True)
+
+
+def test_a_failed_commit_undoes_the_release(repository: Path) -> None:
+    commit(repository, "fix: keep shared data")
+    hook = repository / ".git" / "hooks" / "commit-msg"
+    write_text(hook, "#!/bin/sh\necho 'rejected by hook' >&2\nexit 1\n")
+    hook.chmod(stat.S_IRWXU)
+    plan = plan_release(load_project(repository), "0.2.0", TODAY)
+    apply(plan)
+
+    with pytest.raises(ReleaseError, match="(?s)Couldn't commit.*rejected by hook"):
+        commit_and_tag(load_project(repository), plan, push=False)
+
+    assert git(repository, "status", "--porcelain") == ""
+    assert git(repository, "tag", "--list") == ""
+
+
+def test_a_failed_push_keeps_the_release_and_says_how_to_push(repository: Path, origin: Path) -> None:
+    commit(repository, "feat: add the remesh stack")
+    git(repository, "push", "--quiet", "origin", "main")
+    git(repository, "reset", "--quiet", "--hard", "HEAD~1")
+    commit(repository, "feat: add the bevel stack")
+    project = load_project(repository)
+    plan = plan_release(project, None, TODAY)
+    apply(plan)
+
+    with pytest.raises(ReleaseError, match="(?s)couldn't push.*git push --atomic origin HEAD v0.2.0$"):
+        commit_and_tag(project, plan, push=True)
+
+    assert git(repository, "log", "-1", "--format=%s").strip() == "chore(release): 0.2.0"
+    assert git(repository, "tag", "--list").split() == ["v0.2.0"]
