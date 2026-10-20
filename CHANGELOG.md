@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.0 — 2026-10-20
+
+### Features
+
+- Pin the Rust release in a synced rust-toolchain.toml that CI installs
+- Require the Python version CI uses when creating .venv
+- Wrap the comments in TOML and YAML files, and format templates as the files they become
+
 ## 1.6.1 — 2026-10-20
 
 ### Bug Fixes
