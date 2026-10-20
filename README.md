@@ -18,7 +18,7 @@ Every Huge Menace extension repository mounts this one as its `tooling/` submodu
 
 ## Requirements
 
-- Python 3.12 or newer, and git.
+- Python 3.14, the version CI uses, and git.
 - rustup, for repositories with a native module. It installs the Rust release that `rust-toolchain.toml` pins, and `bootstrap.py` installs maturin.
 - Blender 4.5.0 and the latest Blender release, for packaging and the smoke test.
 
@@ -94,7 +94,7 @@ python check.py
 ```
 
 - Here the scripts are at the repository root, so the commands drop `tooling/`.
-- `bootstrap.py` needs Python 3.12 or newer. It creates `.venv` with the development dependencies, and `--hook` installs a hook that checks commit messages.
+- `bootstrap.py` needs Python 3.14, the version CI uses. It creates `.venv` with the development dependencies, and `--hook` installs a hook that checks commit messages.
 - `check.py` runs every check a release needs.
 
 ## Contributing

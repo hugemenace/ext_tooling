@@ -21,7 +21,10 @@ from lib.exit_codes import SUCCESS, FAILURE, USAGE_ERROR
 from lib.project import Project, ProjectError, load_project
 
 
-MINIMUM_PYTHON = (3, 12)
+# If `.venv` and CI use different Python versions, a check can pass in one and fail in the other. For
+# example, before 3.14 an annotation is evaluated when its function is defined, so an annotation that
+# names something missing fails only there. `test_bootstrap.py` checks that CI sets up this version.
+PYTHON = (3, 14)
 
 # Everyone can run the hook and only the owner can write to it, which is the usual mode for a script.
 HOOK_MODE = stat.S_IRWXU | stat.S_IRGRP | stat.S_IXGRP | stat.S_IROTH | stat.S_IXOTH
@@ -66,12 +69,17 @@ def bootstrap(project: Project, python: str, recreate: bool) -> None:
         run(["git", "submodule", "update", "--init", "--recursive"], project.root)
 
     venv = project.root / ".venv"
+    venv_python = project.venv_executable("python")
+
+    # If `.venv` was made with another Python version, it is made again with this one.
+    if venv_python.is_file() and python_version(str(venv_python)) != PYTHON:
+        recreate = True
 
     if recreate or not venv.is_dir():
         run([python, "-m", "venv", "--clear", str(venv)], project.root)
 
     requirements = project.tooling / "requirements-dev.txt"
-    run([str(project.venv_executable("python")), "-m", "pip", "install", "-r", str(requirements)], project.root)
+    run([str(venv_python), "-m", "pip", "install", "-r", str(requirements)], project.root)
 
     if not patch_stubs(venv):
         print("bootstrap: the bpy stubs weren't found, so Context's properties are left unpatched", file=sys.stderr)
@@ -98,9 +106,13 @@ def main() -> int:
 
     version = python_version(arguments.python)
 
-    if version < MINIMUM_PYTHON:
-        required = ".".join(str(part) for part in MINIMUM_PYTHON)
-        print(f"bootstrap: Python {required} or newer is needed, {arguments.python} is {version[0]}.{version[1]}")
+    if version != PYTHON:
+        required = ".".join(str(part) for part in PYTHON)
+        print(
+            f"bootstrap: Python {required} is needed, {arguments.python} is {version[0]}.{version[1]}. "
+            "Pass another interpreter with --python",
+            file=sys.stderr,
+        )
 
         return USAGE_ERROR
 
