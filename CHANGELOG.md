@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.0 — 2026-10-21
+
+### Features
+
+- Add a harness that runs add-on tests in Blender
+
 ## 1.7.1 — 2026-10-20
 
 Maintenance release.
