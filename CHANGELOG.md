@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.9.0 — 2026-10-21
+
+### Features
+
+- Add editor, snapshot and operator-call helpers to the Blender test harness
+
+### Bug Fixes
+
+- Start every Blender test run from the default preferences
+
 ## 1.8.0 — 2026-10-21
 
 ### Features
