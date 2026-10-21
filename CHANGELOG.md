@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.10.0 — 2026-10-21
+
+### Features
+
+- Wrap long Python lines at their brackets in format.py
+
 ## 1.9.0 — 2026-10-21
 
 ### Features
