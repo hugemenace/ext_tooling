@@ -16,7 +16,7 @@ import zipfile
 from pathlib import Path
 from sync import write_text
 from lib.native import host_platform
-from lib.blender_session import BlenderSessionError, run, install, build_archive
+from lib.blender_session import SNAPSHOT_VARIABLE, BlenderSessionError, run, install, snapshot, build_archive
 
 
 BLENDER = os.environ.get("BLENDER_MIN")
@@ -172,6 +172,22 @@ modal = demo_helpers.demo_class("object.demo_modal")
 scenes.record("modal", scenes.drive_modal(modal, steps=2))
 scenes.record("escaped", scenes.drive_modal(modal, escape_when=lambda operator: True, steps=50))
 """
+
+EDITORS_AND_CALLS = """
+import bpy
+
+with scenes.view_3d():
+    scenes.record("view_3d", bpy.context.area.type)
+
+with scenes.uv_editor():
+    scenes.record("uv_editor", [bpy.context.area.ui_type, bpy.context.space_data.type])
+
+calls = scenes.OperatorCalls()
+calls.ops.object.demo_modal(steps=1, missing=True)
+calls.ops.object.demo_absent()
+calls.ops.ed.undo_push(message="Demo")
+scenes.record("calls", calls.calls)
+"""
 CONFIG_FILES = """
 import os
 import bpy
@@ -221,6 +237,21 @@ def test_only_an_extension_can_be_archived(tmp_path: Path) -> None:
 
     with pytest.raises(BlenderSessionError, match="is not an extension"):
         build_archive(tmp_path, tmp_path)
+
+
+def test_a_snapshot_is_only_written_when_updating(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = tmp_path / "snapshots" / "demo.json"
+    monkeypatch.delenv(SNAPSHOT_VARIABLE, raising=False)
+
+    assert snapshot(path, {"count": 1}) is None
+
+    monkeypatch.setenv(SNAPSHOT_VARIABLE, "1")
+
+    assert snapshot(path, {"count": 1}) == {"count": 1}
+
+    monkeypatch.delenv(SNAPSHOT_VARIABLE)
+
+    assert snapshot(path, {"count": 2}) == {"count": 1}
 
 
 @blender_only
@@ -302,6 +333,16 @@ def test_a_modal_operator_runs_until_it_finishes_or_is_cancelled(extension: Path
     }
     assert results["escaped"]["result"] == ["CANCELLED"]
     assert results["escaped"]["reports"] == [[["WARNING"], "Cancelled"]]
+
+
+@blender_only
+def test_operators_run_in_an_editor_or_are_only_checked(extension: Path, tmp_path: Path) -> None:
+    assert BLENDER is not None
+    results = run(install(extension, BLENDER, tmp_path), EDITORS_AND_CALLS, tmp_path).results
+
+    assert results["view_3d"] == "VIEW_3D"
+    assert results["uv_editor"] == ["UV", "IMAGE_EDITOR"]
+    assert results["calls"] == [["object.demo_modal", ["missing"]], ["object.demo_absent", None]]
 
 
 # A file left in the config folder by an earlier run is removed, and only the given files are there.

@@ -37,6 +37,10 @@ SKIP_REASON = "Set BLENDER_MIN or BLENDER_LATEST to run the Blender tests"
 # is a folder holding the `coverage` package, and the data is written to the `data` folder beside it.
 COVERAGE_VARIABLE = "EXT_TEST_COVERAGE"
 
+# If this variable is set, each snapshot is rewritten from the run.
+# Set it after a change to what a snapshot holds was made on purpose.
+SNAPSHOT_VARIABLE = "EXT_UPDATE_SNAPSHOTS"
+
 # These folders are never part of the add-on, so the walk does not enter them.
 SKIPPED_FOLDERS = {".git", ".venv", "target", "tests", "__pycache__", ".ruff_cache"}
 
@@ -166,3 +170,15 @@ def run(session: Session, script: str, folder: Path, config_files: Mapping[str, 
     errors = recorded.pop("errors")
 
     return Outcome(recorded, errors, output)
+
+
+# If there is no snapshot at `path` yet, the result is `None`, so the comparison fails until one is written.
+def snapshot(path: Path, value: Any) -> Any:
+    if os.environ.get(SNAPSHOT_VARIABLE):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+    if not path.is_file():
+        return None
+
+    return json.loads(path.read_text(encoding="utf-8"))

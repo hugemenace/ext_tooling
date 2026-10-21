@@ -1,6 +1,7 @@
 {
     "pythonVersion": "3.11",
     "typeCheckingMode": "strict",
+    "extraPaths": ["lib"],
     "reportMissingModuleSource": "none",
     "reportInvalidTypeForm": "none",
     "reportUnknownArgumentType": "none",

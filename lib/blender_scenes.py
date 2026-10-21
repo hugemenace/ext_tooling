@@ -17,8 +17,9 @@ import addon_utils
 
 from typing import Any
 from types import ModuleType
-from bpy.types import Mesh, Object
-from collections.abc import Callable, Sequence
+from contextlib import contextmanager
+from bpy.types import Area, Mesh, Object
+from collections.abc import Callable, Generator, Sequence
 
 
 ERROR_REPORTED = "ERROR_REPORTED"
@@ -82,6 +83,54 @@ def call(idname: str, **properties: Any) -> list[str]:
 
 def polls(idname: str) -> bool:
     return bool(operator(idname).poll())
+
+
+# A module that calls operators has its `bpy` replaced by this, so each operator it calls is checked
+# instead of run. Each call records the operator's idname, and the names of any properties passed that
+# the operator does not have. An operator that is not registered is recorded with `None` instead.
+class OperatorCalls:
+    def __init__(self) -> None:
+        self.calls: list[list[Any]] = []
+        self.ops = _Categories(self.calls)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(bpy, name)
+
+
+class _Categories:
+    def __init__(self, calls: list[list[Any]]) -> None:
+        self._calls = calls
+
+    def __getattr__(self, category: str) -> Any:
+        return _Category(category, self._calls)
+
+
+class _Category:
+    def __init__(self, category: str, calls: list[list[Any]]) -> None:
+        self._category = category
+        self._calls = calls
+
+    # Calls to `ed` operators, such as `ed.undo_push`, are not
+    # recorded, because they manage undo rather than change the scene.
+    def __getattr__(self, name: str) -> Callable[..., set[str]]:
+        idname = f"{self._category}.{name}"
+
+        def call(*arguments: Any, **properties: Any) -> set[str]:
+            if self._category == "ed":
+                return {"FINISHED"}
+
+            try:
+                known = {prop.identifier for prop in operator(idname).get_rna_type().properties}
+            except (AttributeError, KeyError):
+                self._calls.append([idname, None])
+
+                return {"CANCELLED"}
+
+            self._calls.append([idname, sorted(set(properties) - known)])
+
+            return {"FINISHED"}
+
+        return call
 
 
 # Blender registers a class in `bpy.types` under its `bl_idname` if it has one, so the classes are keyed by that name.
@@ -161,6 +210,37 @@ def mesh_of(obj: Object) -> Mesh:
     assert isinstance(mesh, Mesh)
 
     return mesh
+
+
+# Background Blender has a window showing the Layout screen, but no area is current, so
+# an operator that needs an editor runs in an override with one of that screen's areas.
+@contextmanager
+def view_3d() -> Generator[None]:
+    with _editor(_area("VIEW_3D")):
+        yield
+
+
+# The Layout screen has no UV Editor, so the Dope Sheet's area is switched to one.
+@contextmanager
+def uv_editor() -> Generator[None]:
+    area = _area("DOPESHEET_EDITOR", "UV")
+    area.ui_type = "UV"
+
+    with _editor(area):
+        yield
+
+
+def _area(*types: str) -> Area:
+    return next(area for area in CONTEXT.window.screen.areas if area.ui_type in types or area.type in types)
+
+
+@contextmanager
+def _editor(area: Area) -> Generator[None]:
+    region = next(region for region in area.regions if region.type == "WINDOW")
+    window = CONTEXT.window
+
+    with CONTEXT.temp_override(window=window, screen=window.screen, area=area, region=region):
+        yield
 
 
 # These attributes decide where a class appears and what it is called.
@@ -311,7 +391,7 @@ ITEM_METHODS = {"label", "separator", "separator_spacer", "template_icon"}
 EDITORS: dict[str, dict[str, Any]] = {
     "IMAGE_EDITOR": {
         "area": {"type": "IMAGE_EDITOR", "ui_type": "UV"},
-        "space": {"type": "IMAGE_EDITOR", "image": None},
+        "space": {"type": "IMAGE_EDITOR", "mode": "UV", "image": None},
     },
     "VIEW_3D": {"area": {"type": "VIEW_3D", "ui_type": "VIEW_3D"}, "space": {"type": "VIEW_3D"}},
     "NODE_EDITOR": {
