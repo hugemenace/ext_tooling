@@ -118,6 +118,12 @@ Ignore rules for one repository go in a `.gitignore` inside the folder they appl
 ### Formatting
 
 - **Line width** is 120 columns. Don't wrap lines that fit.
+- **Long lines** are wrapped at a bracket. `format.py` does this for Python:
+  - The opening bracket ends the first line, the contents fill each line at one more indent with a trailing comma, and the closing bracket starts the last line.
+  - An item too long for a line of its own is wrapped the same way, and a comprehension puts each `for` and `if` clause on a line of its own.
+  - Of the brackets whose first and last lines fit, the one holding the most is split, so a function's parameters are split rather than its return annotation.
+  - A trailing comment stays on the first line, where `# pyright: ignore` still covers the error.
+  - Lines it can't wrap are left for you and reported by the length check: a line with no brackets, a long string, a bracket inside a chain of `and`, `or` or a conditional expression (wrap the chain in parentheses), and a line that continues a bracket opened on an earlier line.
 - **Comments** that run over one line are wrapped onto the fewest lines that fit, with the lines as even as possible, so none trails off with a word or two.
   - `format.py` rewraps each block of comment lines at the same indent as one paragraph, in Python, Rust, Slang, TOML and YAML. A bare `#` or `//` line separates paragraphs.
   - Lines inside strings are not comments, so they are left alone. That includes TOML's multi-line strings and YAML's block scalars, such as a `run: |` script in a workflow.

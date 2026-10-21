@@ -26,13 +26,14 @@ from lib.formatting.quotes import format_quotes
 from concurrent.futures import ThreadPoolExecutor
 from lib.formatting.imports import format_imports
 from lib.formatting.spacing import format_spacing
+from lib.formatting.wrapping import format_wrapping
 from lib.formatting.comments import format_comments
 from lib.exit_codes import SUCCESS, FAILURE, USAGE_ERROR
 from lib.project import Project, ProjectError, load_project
 from lib.formatting.headers import COMMENT_PREFIXES, Banner, format_header
 
 
-STEPS = ("headers", "rustfmt", "quotes", "imports", "spacing", "comments", "length")
+STEPS = ("headers", "rustfmt", "quotes", "imports", "spacing", "wrapping", "comments", "length")
 
 # Slang has no formatter, so a Slang file gets only the banner, the comment wrapping and the length check.
 STEP_SUFFIXES = {
@@ -41,6 +42,7 @@ STEP_SUFFIXES = {
     "quotes": {".py"},
     "imports": {".py"},
     "spacing": {".py"},
+    "wrapping": {".py"},
     "comments": {".py", ".rs", ".slang", ".toml", ".yml", ".yaml"},
     "length": {".py", ".rs", ".slang"},
 }
@@ -99,6 +101,8 @@ def format_source(source: str, path: Path, settings: Settings) -> tuple[str, tup
             result = format_imports(source)
         elif step == "spacing":
             result = format_spacing(source)
+        elif step == "wrapping":
+            result = format_wrapping(source)
         elif step == "comments":
             result = format_comments(source, suffix)
         else:
