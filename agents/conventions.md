@@ -324,7 +324,8 @@ Groups reload after the groups before them have registered. That ordering is wha
         return install(ROOT, os.environ[variable], tmp_path_factory.mktemp(variable.lower()), HELPERS)
     ```
 
-  - `run(session, script, folder)` runs a script with the add-on enabled. The script has `tooling/lib/blender_scenes.py` imported as `scenes`, and each of the add-on's `helpers` imported by its file name. It returns what the script passed to `scenes.record`, and the errors the operators it called reported.
+  - `run(session, script, folder, config_files)` runs a script with the add-on enabled. The script has `tooling/lib/blender_scenes.py` imported as `scenes`, and each of the add-on's `helpers` imported by its file name. It returns what the script passed to `scenes.record`, and the errors the operators it called reported.
+  - **Every run starts from the default preferences.** `run` empties the profile's config folder first, because the add-on saves its preferences there and would load them in the next run. To test a saved file, such as an earlier version's preferences, pass it in `config_files`, keyed by file name.
   - `scenes` calls operators, reads poll messages, snapshots what the add-on registers, draws every panel, menu and preferences tab into a recorder that checks the names they use, and drives modal operators. Helpers that only one add-on needs, such as building its test meshes, go in its own helper module.
   - To measure the add-on's coverage, set `EXT_TEST_COVERAGE` to a folder holding the `coverage` package.
 - **Rust tests** run with `cargo test --no-default-features`. Every crate makes pyo3's `extension-module` a default feature (`[features] default = ["extension-module"]`), never a fixed pyo3 feature. When it is on, the test harness can't link against Python.

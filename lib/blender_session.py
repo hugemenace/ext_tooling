@@ -11,13 +11,14 @@
 
 import os
 import json
+import shutil
 import zipfile
 import subprocess
 
 from typing import Any
 from pathlib import Path
 from dataclasses import dataclass
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from .smoke import REPOSITORY
 from .native import host_platform
@@ -111,7 +112,18 @@ def install(root: Path, blender: str, folder: Path, helpers: Sequence[Path] = ()
 
 # The script runs after the add-on is enabled, with `blender_scenes` imported as `scenes`. Each
 # call to `scenes.record` adds one result, and the results are returned when Blender exits.
-def run(session: Session, script: str, folder: Path) -> Outcome:
+#
+# If an add-on saves a file to the profile's config folder, such as its preferences,
+# the next run loads it. The folder is emptied before each run so that every run starts
+# from the defaults. `config_files` are then written to the folder, keyed by file name.
+def run(session: Session, script: str, folder: Path, config_files: Mapping[str, str] | None = None) -> Outcome:
+    config = session.profile / "config"
+    shutil.rmtree(config, ignore_errors=True)
+
+    for name, text in (config_files or {}).items():
+        (config / name).parent.mkdir(parents=True, exist_ok=True)
+        (config / name).write_text(text, encoding="utf-8")
+
     results = folder / "results.json"
     results.unlink(missing_ok=True)
     environment = {**os.environ, "BLENDER_USER_RESOURCES": str(session.profile)}

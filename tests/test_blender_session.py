@@ -16,7 +16,7 @@ import zipfile
 from pathlib import Path
 from sync import write_text
 from lib.native import host_platform
-from lib.blender_session import BlenderSessionError, install, run, build_archive
+from lib.blender_session import BlenderSessionError, run, install, build_archive
 
 
 BLENDER = os.environ.get("BLENDER_MIN")
@@ -172,6 +172,12 @@ modal = demo_helpers.demo_class("object.demo_modal")
 scenes.record("modal", scenes.drive_modal(modal, steps=2))
 scenes.record("escaped", scenes.drive_modal(modal, escape_when=lambda operator: True, steps=50))
 """
+CONFIG_FILES = """
+import os
+import bpy
+
+scenes.record("config", sorted(os.listdir(bpy.utils.user_resource("CONFIG"))))
+"""
 
 blender_only = pytest.mark.skipif(BLENDER is None, reason="BLENDER_MIN isn't set")
 
@@ -296,6 +302,17 @@ def test_a_modal_operator_runs_until_it_finishes_or_is_cancelled(extension: Path
     }
     assert results["escaped"]["result"] == ["CANCELLED"]
     assert results["escaped"]["reports"] == [[["WARNING"], "Cancelled"]]
+
+
+# A file left in the config folder by an earlier run is removed, and only the given files are there.
+@blender_only
+def test_each_run_starts_with_only_the_given_config_files(extension: Path, tmp_path: Path) -> None:
+    assert BLENDER is not None
+    session = install(extension, BLENDER, tmp_path)
+    write_text(session.profile / "config" / "earlier.json", "{}\n")
+    results = run(session, CONFIG_FILES, tmp_path, {"seeded.json": "{}\n"}).results
+
+    assert results["config"] == ["seeded.json"]
 
 
 @blender_only
