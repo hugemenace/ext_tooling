@@ -46,6 +46,7 @@ The repositories that use it are [ext_relay](https://github.com/hugemenace/ext_r
    | `pre_build` | A Python script to run before each native build |
    | `blender_tests` | `true` when the tests run Blender, so CI installs it. Extensions and this repository always get it |
    | `slangc` | The Slang compiler version the tests compile shaders with, such as `"2026.18.2"`, so CI installs it |
+   | `override` | Paths of files `sync.py` writes that this repository keeps its own version of, such as `".github/ISSUE_TEMPLATE/bug_report.yml"`. `sync.py` writes them only if they are missing |
    | `name`, `tagline` | Only for a repository without a `blender_manifest.toml`. An extension takes them from its manifest |
 
 3. Run `python tooling/sync.py` to copy in the shared configs and the CI workflow, then `python tooling/bootstrap.py --hook` to set up `.venv`.

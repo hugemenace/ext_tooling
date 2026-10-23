@@ -14,9 +14,9 @@ import sys
 import argparse
 
 from pathlib import Path
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from lib.exit_codes import SUCCESS, FAILURE, USAGE_ERROR
-from lib.project import Project, ProjectError, load_project, submodule_paths
+from lib.project import CONFIG_NAME, Project, ProjectError, load_project, submodule_paths
 
 
 TOOLING_FOLDER = "tooling"
@@ -38,7 +38,9 @@ class Target:
 
 
 def targets(project: Project) -> list[Target]:
-    return [*_copied(project), _license(project), *_rust(project), *_workflow(project), *_seeded(project)]
+    synced = [*_copied(project), _license(project), *_rust(project), *_workflow(project), *_seeded(project)]
+
+    return _overridden(project, synced)
 
 
 def is_stale(target: Target) -> bool:
@@ -133,6 +135,21 @@ def _seeded(project: Project) -> list[Target]:
     return [
         Target(project.root / name, render(read_text(TEMPLATES_DIRECTORY / f"{name}.template"), values), seeded=True)
         for name in SEEDED_FILES
+    ]
+
+
+# A file the repository overrides keeps its own content, so it
+# is treated like a seeded file and only written if missing.
+def _overridden(project: Project, synced: list[Target]) -> list[Target]:
+    relative = [target.path.relative_to(project.root).as_posix() for target in synced]
+    unknown = [path for path in project.override if path not in relative]
+
+    if unknown:
+        raise ProjectError(f"'override' in {CONFIG_NAME} lists files sync.py does not write: {', '.join(unknown)}")
+
+    return [
+        replace(target, seeded=True) if path in project.override else target
+        for path, target in zip(relative, synced, strict=True)
     ]
 
 

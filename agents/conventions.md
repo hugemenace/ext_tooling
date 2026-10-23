@@ -24,7 +24,7 @@ A repository named `ext_<name>` is checked out or mounted as a folder named `<na
 <add-on>/
 ├── __init__.py               METADATA and the common.registration bootstrap
 ├── blender_manifest.toml
-├── ext.toml                  tooling config: banner, year, crates, platforms, include, pre_build, slangc
+├── ext.toml                  tooling config: banner, year, crates, platforms, include, pre_build, slangc, override
 ├── README.md                 written from tooling/templates/README.md.template
 ├── AGENTS.md
 ├── CLAUDE.md                 imports AGENTS.md
@@ -101,6 +101,8 @@ Run `format.py` and basedpyright over any file you touch before handing work bac
 - `.github/workflows/ci.yml`, which calls the shared workflow in `ext_tooling`;
 - for each crate in `ext.toml`: `rustfmt.toml`, `clippy.toml` and the `[profile.release]` table of `Cargo.toml`;
 - if `ext.toml` lists a crate, `rust-toolchain.toml` at the root, which pins the Rust release that every machine and CI use.
+
+A repository that needs its own version of one of these files, such as an issue template, lists its path in `ext.toml`'s `override`. `sync.py` then writes it only if it is missing, and `--check` leaves it alone.
 
 Ignore rules for one repository go in a `.gitignore` inside the folder they apply to. `pyrightconfig.json` and `ruff.toml` are created once by `sync.py` and then belong to the repository: they extend the shared base, leave out `tooling` and every other submodule (each is checked in its own repository), and add only what the repository needs.
 

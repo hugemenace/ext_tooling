@@ -184,3 +184,27 @@ def test_seeded_configs_leave_out_tooling_without_submodules(tmp_path: Path) -> 
 
     assert '"**/target", "tooling"]' in seeded["pyrightconfig.json"]
     assert 'extend-exclude = ["tooling"]' in seeded["ruff.toml"]
+
+
+def test_overridden_files_are_only_stale_when_missing(tmp_path: Path) -> None:
+    make_project(tmp_path, config='year = 2026\noverride = [".github/ISSUE_TEMPLATE/bug_report.yml"]\n')
+    bug_report = tmp_path / ".github" / "ISSUE_TEMPLATE" / "bug_report.yml"
+    feature_request = tmp_path / ".github" / "ISSUE_TEMPLATE" / "feature_request.yml"
+
+    def stale() -> list[Path]:
+        return [target.path for target in targets(load_project(tmp_path)) if is_stale(target)]
+
+    assert bug_report in stale()
+
+    write_text(bug_report, "name: Site problem\n")
+    write_text(feature_request, "name: Changed\n")
+
+    assert bug_report not in stale()
+    assert feature_request in stale()
+
+
+def test_overriding_a_file_sync_does_not_write_is_an_error(tmp_path: Path) -> None:
+    make_project(tmp_path, config='year = 2026\noverride = [".github/ISSUE_TEMPLATE/bug-report.yml"]\n')
+
+    with pytest.raises(ProjectError, match="does not write: .github/ISSUE_TEMPLATE/bug-report.yml"):
+        targets(load_project(tmp_path))
