@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.13.0 — 2026-10-23
+
+### Features
+
+- Let a repository keep its own version of a synced file through ext.toml's override
+
 ## 1.12.0 — 2026-10-23
 
 ### Features
