@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.11.0 — 2026-10-23
+
+### Features
+
+- Drive modal operators with mouse events and record their drawing in the Blender test harness
+
 ## 1.10.0 — 2026-10-21
 
 ### Features
