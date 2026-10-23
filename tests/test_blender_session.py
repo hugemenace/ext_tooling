@@ -28,8 +28,12 @@ MANIFEST = (
 EXT = 'year = 2026\nbanner = "DEMO"\ninclude = ["__init__.py", "blender_manifest.toml", "modules/*.py"]\n'
 ADDON = """
 import bpy
+import blf
+import gpu
 
+from functools import cache
 from bpy.app.handlers import persistent
+from gpu_extras.batch import batch_for_shader
 
 
 class DemoPreferences(bpy.types.AddonPreferences):
@@ -103,6 +107,61 @@ class OBJECT_OT_demo_modal(bpy.types.Operator):
         return {"FINISHED"}
 
 
+@cache
+def demo_shader():
+    return gpu.shader.from_builtin("UNIFORM_COLOR")
+
+
+class DemoModalBase(bpy.types.Operator):
+    def invoke(self, context, event):
+        self.positions = []
+        self._handle = bpy.types.SpaceView3D.draw_handler_add(self._draw, (context,), "WINDOW", "POST_PIXEL")
+        context.window_manager.modal_handler_add(self)
+
+        return {"RUNNING_MODAL"}
+
+
+class VIEW3D_OT_demo_drag(DemoModalBase):
+    bl_idname = "view3d.demo_drag"
+    bl_label = "Demo Drag"
+
+    label: bpy.props.StringProperty(default="Drag")
+    keep_handler: bpy.props.BoolProperty(default=False)
+
+    def invoke(self, context, event):
+        result = super().invoke(context, event)
+        self._record(context, event)
+
+        return result
+
+    def _record(self, context, event):
+        window_x = event.mouse_x - context.region.x
+        self.positions.append([event.mouse_region_x, event.mouse_region_y, window_x, event.ctrl])
+
+    def modal(self, context, event):
+        if event.type == "MOUSEMOVE":
+            self._record(context, event)
+
+            return {"RUNNING_MODAL"}
+
+        if not self.keep_handler:
+            bpy.types.SpaceView3D.draw_handler_remove(self._handle, "WINDOW")
+
+        return {"FINISHED"} if event.type == "LEFTMOUSE" else {"CANCELLED"}
+
+    def _draw(self, context):
+        if self.label == "fail":
+            raise ValueError("Cannot draw")
+
+        shader = demo_shader()
+        batch = batch_for_shader(shader, "POINTS", {"pos": [(0, 0)]})
+        shader.uniform_float("color", (1, 1, 1, 1))
+        batch.draw(shader)
+        blf.size(0, 12)
+        width = blf.dimensions(0, self.label)[0]
+        blf.draw(0, f"{self.label} {len(self.positions)} {width > 0}")
+
+
 class VIEW3D_PT_demo(bpy.types.Panel):
     bl_label = "Demo"
     bl_space_type = "VIEW_3D"
@@ -131,7 +190,13 @@ def load_handler(_):
 
 
 CLASSES = (
-    DemoPreferences, OBJECT_OT_demo_poll, OBJECT_OT_demo_fail, OBJECT_OT_demo_modal, VIEW3D_PT_demo, DEMO_MT_menu,
+    DemoPreferences,
+    OBJECT_OT_demo_poll,
+    OBJECT_OT_demo_fail,
+    OBJECT_OT_demo_modal,
+    VIEW3D_OT_demo_drag,
+    VIEW3D_PT_demo,
+    DEMO_MT_menu,
 )
 
 
@@ -187,6 +252,29 @@ calls.ops.object.demo_modal(steps=1, missing=True)
 calls.ops.object.demo_absent()
 calls.ops.ed.undo_push(message="Demo")
 scenes.record("calls", calls.calls)
+"""
+EVENTS = """
+import bpy
+
+drag = demo_helpers.demo_class("view3d.demo_drag")
+
+with scenes.view_3d():
+    position = scenes.region_position((0, 0, 0))
+    events = [
+        scenes.Event("NONE", position=position, ctrl=True),
+        scenes.Event("MOUSEMOVE", position=(10, 20)),
+        scenes.Event("LEFTMOUSE", "PRESS"),
+        scenes.Event("MOUSEMOVE"),
+    ]
+    run = scenes.drive_events(drag, events, draw=True)
+    scenes.record("region", [bpy.context.region.width, bpy.context.region.height, list(position)])
+    scenes.record("drag", run.summary())
+    scenes.record("positions", run.operator.positions)
+    events = [scenes.Event("NONE"), scenes.Event("ESC", "PRESS")]
+    scenes.record("left", scenes.drive_events(drag, events, keep_handler=True).summary())
+    scenes.record("failing", scenes.drive_events(drag, [scenes.Event("NONE")], draw=True, label="fail").summary())
+    add = type(bpy.types.SpaceView3D.draw_handler_add).__name__
+    scenes.record("unchanged", [scenes.addon().demo_shader.cache_info().currsize, add])
 """
 CONFIG_FILES = """
 import os
@@ -269,6 +357,7 @@ def test_a_script_runs_with_the_add_on_enabled_and_its_helpers_imported(extensio
         "object.demo_fail": None,
         "object.demo_modal": None,
         "object.demo_poll": "Needs an active object",
+        "view3d.demo_drag": None,
     }
 
 
@@ -285,6 +374,7 @@ def test_the_snapshot_lists_what_the_add_on_registers(extension: Path, tmp_path:
         "OBJECT_OT_demo_fail",
         "OBJECT_OT_demo_modal",
         "OBJECT_OT_demo_poll",
+        "VIEW3D_OT_demo_drag",
         "VIEW3D_PT_demo",
     ]
     assert snapshot["classes"]["OBJECT_OT_demo_modal"]["properties"]["steps"]["default"] == 3
@@ -343,6 +433,52 @@ def test_operators_run_in_an_editor_or_are_only_checked(extension: Path, tmp_pat
     assert results["view_3d"] == "VIEW_3D"
     assert results["uv_editor"] == ["UV", "IMAGE_EDITOR"]
     assert results["calls"] == [["object.demo_modal", ["missing"]], ["object.demo_absent", None]]
+
+
+# The first event goes to `invoke`, and the events after the operator finishes are not sent. Each step draws through
+# the recorders: the cached shader is made again for each draw, and `blf.dimensions` still measures the text.
+@blender_only
+def test_events_drive_a_modal_operator_and_its_drawing_is_recorded(extension: Path, tmp_path: Path) -> None:
+    assert BLENDER is not None
+    session = install(extension, BLENDER, tmp_path, [extension / "tests" / "demo_helpers.py"])
+    results = run(session, EVENTS, tmp_path).results
+    width, height, (x, y) = results["region"]
+    drawing = [
+        ["gpu.shader.from_builtin", ["UNIFORM_COLOR"]],
+        ["batch_for_shader", ["gpu.shader.from_builtin()", "POINTS", {"pos": [[0, 0]]}]],
+        ["gpu.shader.from_builtin().uniform_float", ["color", [1, 1, 1, 1]]],
+        ["batch_for_shader().draw", ["gpu.shader.from_builtin()"]],
+        ["blf.size", [0, 12]],
+        ["blf.dimensions", [0, "Drag"]],
+    ]
+
+    assert 0 < x < width and 0 < y < height
+    assert results["positions"] == [[x, y, x, True], [10, 20, 10, False]]
+    assert results["drag"] == {
+        "results": [["RUNNING_MODAL"], ["RUNNING_MODAL"], ["FINISHED"]],
+        "reports": [],
+        "calls": ["modal_handler_add"],
+        "drawn": [
+            [[*drawing, ["blf.draw", [0, "Drag 1 True"]]]],
+            [[*drawing, ["blf.draw", [0, "Drag 2 True"]]]],
+            [],
+        ],
+        "handlers_left": 0,
+    }
+
+
+# A handler the operator leaves is counted and removed, and a draw that raises is recorded as
+# its error. Afterwards the cache is empty and `draw_handler_add` is Blender's own method again.
+@blender_only
+def test_a_draw_handler_left_or_failing_is_reported(extension: Path, tmp_path: Path) -> None:
+    assert BLENDER is not None
+    session = install(extension, BLENDER, tmp_path, [extension / "tests" / "demo_helpers.py"])
+    results = run(session, EVENTS, tmp_path).results
+
+    assert (results["left"]["results"], results["left"]["handlers_left"]) == ([["RUNNING_MODAL"], ["CANCELLED"]], 1)
+    assert results["failing"]["drawn"] == [["ValueError: Cannot draw"]]
+    assert results["failing"]["handlers_left"] == 1
+    assert results["unchanged"] == [0, "method"]
 
 
 # A file left in the config folder by an earlier run is removed, and only the given files are there.

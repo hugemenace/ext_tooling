@@ -10,16 +10,18 @@
 
 
 import bpy
+import sys
 import json
 import time
 import importlib
 import addon_utils
 
 from typing import Any
-from types import ModuleType
+from bpy_extras import view3d_utils
 from contextlib import contextmanager
 from bpy.types import Area, Mesh, Object
 from collections.abc import Callable, Generator, Sequence
+from types import CellType, ModuleType, FunctionType, BuiltinFunctionType
 
 
 ERROR_REPORTED = "ERROR_REPORTED"
@@ -535,22 +537,87 @@ class _Namespace:
         self.__dict__.update(values)
 
 
-# Blender's UI classes cannot be created from Python, so a plain class is made with the same
-# methods. The methods of the class and of every add-on class it inherits from are copied.
+# Blender's UI classes cannot be created from Python, so a plain class is made with the same methods. Every add-on
+# class it inherits from is copied as well, so the copy keeps the same hierarchy, and `super()` still works in it.
 def plain_class(cls: type) -> Any:
-    methods: dict[str, Any] = {}
+    return _plain_copy(cls, {})
 
-    for base in reversed(cls.__mro__):
-        if base.__module__.startswith("bpy"):
+
+def _plain_copy(cls: type, copies: dict[type, type]) -> type:
+    if cls in copies:
+        return copies[cls]
+
+    bases = tuple(_plain_copy(base, copies) for base in cls.__bases__ if not _is_blender_class(base))
+    members = {name: value for name, value in vars(cls).items() if not name.startswith("__")}
+    copy = type(cls.__name__, bases or (object,), {})
+    copies[cls] = copy
+
+    for name, value in members.items():
+        setattr(copy, name, _rebound(value, cls, copy))
+
+    return copy
+
+
+# Blender's own base classes are defined in `bpy_types` in 4.5 and in `_bpy_types` from 5.0.
+def _is_blender_class(cls: type) -> bool:
+    return cls is object or cls.__module__.startswith(("bpy", "_bpy"))
+
+
+# A method that calls `super()` without arguments finds its class through a `__class__` cell.
+# The cell holds the original class, so it is replaced by one that holds the copy of the class.
+def _rebound(value: Any, original: type, copy: type) -> Any:
+    if isinstance(value, (classmethod, staticmethod)):
+        return type(value)(_rebound(value.__func__, original, copy))
+
+    if isinstance(value, property):
+        return property(*(_rebound(accessor, original, copy) for accessor in (value.fget, value.fset, value.fdel)))
+
+    if not isinstance(value, FunctionType) or "__class__" not in value.__code__.co_freevars:
+        return value
+
+    cells = tuple(
+        CellType(copy) if name == "__class__" and cell.cell_contents is original else cell
+        for name, cell in zip(value.__code__.co_freevars, value.__closure__ or ())
+    )
+    function = FunctionType(value.__code__, value.__globals__, value.__name__, value.__defaults__, cells)
+    function.__kwdefaults__ = value.__kwdefaults__
+
+    return function
+
+
+# A plain copy of an operator has none of the properties Blender registers for
+# it, so each one is set to its default before any of `properties` are set.
+def plain_instance(cls: type, **properties: Any) -> Any:
+    instance = plain_class(cls)()
+
+    if issubclass(cls, bpy.types.Operator):
+        for name, value in _operator_defaults(cls).items():
+            setattr(instance, name, value)
+
+    for name, value in properties.items():
+        setattr(instance, name, value)
+
+    return instance
+
+
+# A collection property has no default to copy, so it is left out.
+def _operator_defaults(cls: type) -> dict[str, Any]:
+    defaults: dict[str, Any] = {}
+
+    for prop in operator(getattr(cls, "bl_idname")).get_rna_type().properties:
+        if prop.identifier == "rna_type" or prop.type == "COLLECTION":
             continue
 
-        methods.update({name: value for name, value in vars(base).items() if not name.startswith("__")})
+        if prop.type == "POINTER":
+            defaults[prop.identifier] = None
+        elif prop.type == "ENUM" and prop.is_enum_flag:
+            defaults[prop.identifier] = set(prop.default_flag)
+        elif getattr(prop, "is_array", False):
+            defaults[prop.identifier] = list(prop.default_array)
+        else:
+            defaults[prop.identifier] = prop.default
 
-    return type(cls.__name__, (), methods)
-
-
-def plain_instance(cls: type) -> Any:
-    return plain_class(cls)()
+    return defaults
 
 
 # The entries the add-on appends to Blender's menus in `appended_to`, and every preferences tab, are drawn as
@@ -659,19 +726,49 @@ class WindowManagerRecorder:
         return getattr(CONTEXT.window_manager, name)
 
 
+# `window` is `None` for an operator that only runs on timer events. An operator driven in
+# an editor, such as one that draws or reads the mouse, gets the window of that editor.
 class ModalContext:
-    def __init__(self) -> None:
+    def __init__(self, window: Any = None) -> None:
         self.window_manager = WindowManagerRecorder()
-        self.window = None
+        self.window = window
 
     def __getattr__(self, name: str) -> Any:
         return getattr(CONTEXT, name)
 
 
+# `position` is in the coordinates of the region the event is made in, such as the 3D Viewport's
+# in `view_3d()`. The window coordinates are worked out from where that region is in the window.
 class Event:
-    def __init__(self, kind: str, value: str = "NOTHING") -> None:
+    def __init__(
+        self,
+        kind: str,
+        value: str = "NOTHING",
+        position: tuple[int, int] = (0, 0),
+        shift: bool = False,
+        ctrl: bool = False,
+        alt: bool = False,
+    ) -> None:
+        region = CONTEXT.region
         self.type = kind
         self.value = value
+        self.mouse_region_x, self.mouse_region_y = position
+        self.mouse_x = position[0] + (region.x if region is not None else 0)
+        self.mouse_y = position[1] + (region.y if region is not None else 0)
+        self.shift = shift
+        self.ctrl = ctrl
+        self.alt = alt
+
+
+# The size of the 3D Viewport's region differs between Blender versions, so a test finds
+# where a point of the scene is in it with this instead of using fixed coordinates.
+def region_position(location: Sequence[float]) -> tuple[int, int]:
+    position = view3d_utils.location_3d_to_region_2d(CONTEXT.region, CONTEXT.space_data.region_3d, location)
+
+    if position is None:
+        raise ValueError(f"{tuple(location)} is behind the view")
+
+    return round(position.x), round(position.y)
 
 
 # Blender runs a modal operator by calling `invoke`, then `modal` on each timer event until
@@ -679,16 +776,12 @@ class Event:
 # before the first timer event at which `escape_when` returns `True` for the operator.
 def drive_modal(cls: type, escape_when: Callable[[Any], bool] | None = None, **properties: Any) -> dict[str, Any]:
     reports: list[list[Any]] = []
-    instance = plain_instance(cls)
+    instance = plain_instance(cls, **properties)
 
     def report(kinds: set[str], text: str) -> None:
         reports.append([sorted(kinds), text])
 
     instance.report = report
-
-    for name, value in properties.items():
-        setattr(instance, name, value)
-
     context = ModalContext()
     result = instance.invoke(context, Event("NONE"))
     deadline = time.monotonic() + MODAL_SECONDS
@@ -706,3 +799,205 @@ def drive_modal(cls: type, escape_when: Callable[[Any], bool] | None = None, **p
         result = instance.modal(context, Event("TIMER"))
 
     return {"result": sorted(result), "reports": reports, "calls": context.window_manager.calls}
+
+
+# `results` holds what `invoke` returned, then what `modal` returned for each event after it.
+class ModalRun:
+    def __init__(self, operator: Any, context: ModalContext) -> None:
+        self.operator = operator
+        self.results: list[list[str]] = []
+        self.reports: list[list[Any]] = []
+        self.calls = context.window_manager.calls
+        self.drawn: list[list[Any]] = []
+        self.handlers_left = 0
+
+    def summary(self) -> dict[str, Any]:
+        return {
+            "results": self.results,
+            "reports": self.reports,
+            "calls": self.calls,
+            "drawn": self.drawn,
+            "handlers_left": self.handlers_left,
+        }
+
+
+# The first event goes to `invoke`, and each one after it to `modal`, until the operator stops running. This
+# runs in `view_3d()` or another editor, whose window the operator gets. If `draw` is set, every draw callback
+# the operator has added is called after each event with `recorded_drawing`, and `drawn` holds what each step
+# drew. A draw handler the operator did not remove by the end is counted in `handlers_left`, then removed.
+def drive_events(cls: type, events: Sequence[Event], draw: bool = False, **properties: Any) -> ModalRun:
+    context = ModalContext(CONTEXT.window)
+    run = ModalRun(plain_instance(cls, **properties), context)
+
+    def report(kinds: set[str], text: str) -> None:
+        run.reports.append([sorted(kinds), text])
+
+    run.operator.report = report
+
+    with _draw_handlers() as handlers:
+        for index, event in enumerate(events):
+            if index > 0 and run.results[-1] != ["RUNNING_MODAL"]:
+                break
+
+            callback = run.operator.invoke if index == 0 else run.operator.modal
+            run.results.append(sorted(callback(context, event)))
+
+            if draw:
+                run.drawn.append([_draw_handler(*handler) for handler in handlers.values()])
+
+        run.handlers_left = len(handlers)
+
+    return run
+
+
+def _draw_handler(function: Callable[..., Any], arguments: tuple[Any, ...]) -> Any:
+    with recorded_drawing() as calls:
+        try:
+            function(*arguments)
+        except Exception as error:
+            return f"{type(error).__name__}: {error}"
+
+    return calls
+
+
+# Background Blender never calls a draw handler, so the handlers an operator adds are collected here instead. Each
+# space type's `draw_handler_add` and `draw_handler_remove` are wrapped, and any handler left is removed at the end.
+@contextmanager
+def _draw_handlers() -> Generator[dict[Any, tuple[Callable[..., Any], tuple[Any, ...]]]]:
+    handlers: dict[Any, tuple[Callable[..., Any], tuple[Any, ...]]] = {}
+    spaces = [
+        getattr(bpy.types, name)
+        for name in dir(bpy.types)
+        if name.startswith("Space") and hasattr(getattr(bpy.types, name), "draw_handler_add")
+    ]
+    originals = {space: (space.draw_handler_add, space.draw_handler_remove) for space in spaces}
+    added: list[tuple[Any, Any, str]] = []
+
+    for space, (add, remove) in originals.items():
+        def wrapped_add(
+            function: Any, arguments: Any, region: str, kind: str, add: Any = add, space: Any = space,
+        ) -> Any:
+            handle = add(function, arguments, region, kind)
+            handlers[handle] = (function, tuple(arguments))
+            added.append((space, handle, region))
+
+            return handle
+
+        def wrapped_remove(handle: Any, region: str, remove: Any = remove) -> None:
+            handlers.pop(handle, None)
+            remove(handle, region)
+
+        space.draw_handler_add = wrapped_add
+        space.draw_handler_remove = wrapped_remove
+
+    try:
+        yield handlers
+    finally:
+        for space, (add, remove) in originals.items():
+            space.draw_handler_add = add
+            space.draw_handler_remove = remove
+
+        for space, handle, region in added:
+            if handle in handlers:
+                space.draw_handler_remove(handle, region)
+
+
+# Background Blender has no GPU, so every `gpu` call raises, and `blf.draw` crashes Blender.
+# While this runs, the add-on's modules use recorders instead of `gpu`, `gpu_extras` and `blf`,
+# and the list it gives holds each call made to them, with its arguments. Other `blf` calls, such
+# as `blf.dimensions`, work without a GPU, so they are still made and their results are returned.
+@contextmanager
+def recorded_drawing() -> Generator[list[list[Any]]]:
+    calls: list[list[Any]] = []
+    replaced: list[tuple[dict[str, Any], str, Any]] = []
+    modules = [module for name, module in list(sys.modules.items()) if name.startswith(_module)]
+
+    # If a cached function makes a shader while drawing is recorded, the cached shader
+    # is a recorder, so the add-on's caches are cleared before recording and after it.
+    _clear_caches(modules)
+
+    for module in modules:
+        namespace = vars(module)
+
+        for name, value in list(namespace.items()):
+            recorder = _drawing_recorder(value, calls)
+
+            if recorder is not None:
+                replaced.append((namespace, name, value))
+                namespace[name] = recorder
+
+    try:
+        yield calls
+    finally:
+        for namespace, name, value in replaced:
+            namespace[name] = value
+
+        _clear_caches(modules)
+
+
+def _drawing_recorder(value: Any, calls: list[list[Any]]) -> Any:
+    name = getattr(value, "__name__", "")
+
+    if isinstance(value, ModuleType) and name == "blf":
+        return _Recorder(name, calls, value)
+
+    if isinstance(value, ModuleType) and name.split(".")[0] in DRAWING_MODULES:
+        return _Recorder(name, calls)
+
+    if isinstance(value, FunctionType | BuiltinFunctionType) and value.__module__.split(".")[0] in DRAWING_MODULES:
+        return _Recorder(name, calls)
+
+    return None
+
+
+def _clear_caches(modules: list[ModuleType]) -> None:
+    for module in modules:
+        for value in vars(module).values():
+            if callable(getattr(value, "cache_clear", None)) and getattr(value, "__module__", "") == module.__name__:
+                value.cache_clear()
+
+
+DRAWING_MODULES = {"gpu", "gpu_extras"}
+
+# These `blf` functions draw, so they are only recorded.
+BLF_DRAWING = {"draw"}
+
+
+class _Recorder:
+    def __init__(self, name: str, calls: list[list[Any]], real: Any = None) -> None:
+        self._name = name
+        self._calls = calls
+        self._real = real
+
+    def __repr__(self) -> str:
+        return self._name
+
+    def __getattr__(self, name: str) -> Any:
+        return _Recorder(f"{self._name}.{name}", self._calls, getattr(self._real, name, None))
+
+    def __call__(self, *arguments: Any, **options: Any) -> Any:
+        self._calls.append([self._name, [_argument(argument) for argument in arguments]])
+
+        if self._real is not None and self._name.rsplit(".", 1)[-1] not in BLF_DRAWING:
+            return self._real(*arguments, **options)
+
+        return _Recorder(f"{self._name}()", self._calls)
+
+
+def _argument(value: Any) -> Any:
+    if value is None or isinstance(value, (bool, int, str)):
+        return value
+
+    if isinstance(value, float):
+        return round(value, 4)
+
+    if isinstance(value, dict):
+        return {str(key): _argument(item) for key, item in value.items()}
+
+    if isinstance(value, _Recorder):
+        return repr(value)
+
+    if hasattr(value, "__len__") and hasattr(value, "__getitem__"):
+        return [_argument(item) for item in value]
+
+    return type(value).__name__
