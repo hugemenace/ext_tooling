@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.12.0 — 2026-10-23
+
+### Features
+
+- Ignore Node, Astro and Wrangler output in the shared .gitignore
+
 ## 1.11.0 — 2026-10-23
 
 ### Features
