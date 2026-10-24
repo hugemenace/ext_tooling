@@ -13,10 +13,12 @@ import bpy
 import sys
 import json
 import time
+import tomllib
 import importlib
 import addon_utils
 
 from typing import Any
+from pathlib import Path
 from bpy_extras import view3d_utils
 from contextlib import contextmanager
 from bpy.types import Area, Mesh, Object
@@ -25,6 +27,7 @@ from types import CellType, ModuleType, FunctionType, BuiltinFunctionType
 
 
 ERROR_REPORTED = "ERROR_REPORTED"
+VERSION_PLACEHOLDER = "v<version>"
 
 # `fake-bpy-module` types most members of the context as optional, and they are always set in a background session.
 CONTEXT: Any = bpy.context
@@ -285,11 +288,45 @@ def registration_snapshot() -> dict[str, Any]:
         if ours:
             handlers[kind] = ours
 
-    return {
+    snapshot = {
         "classes": classes,
         "preferences": struct_properties(preferences().bl_rna),
         "handlers": handlers,
     }
+
+    return _without_version(snapshot, f"v{_version()}")
+
+
+# Menu titles and other labels can name the add-on's version, which changes with every release.
+# The version is recorded as `v<version>`, so that a release does not change the snapshot.
+def _without_version(value: Any, version: str) -> Any:
+    if isinstance(value, str):
+        return value.replace(version, VERSION_PLACEHOLDER)
+
+    if isinstance(value, dict):
+        return {key: _without_version(item, version) for key, item in value.items()}
+
+    if isinstance(value, list):
+        return [_without_version(item, version) for item in value]
+
+    return value
+
+
+# An add-on built on `common` has `METADATA`, which also holds a prerelease's
+# rev number. Any other extension has only the version in its manifest.
+def _version() -> str:
+    module = sys.modules[_module]
+    metadata = getattr(module, "METADATA", None)
+
+    if metadata is None:
+        assert module.__file__ is not None
+        manifest = Path(module.__file__).with_name("blender_manifest.toml").read_text(encoding="utf-8")
+
+        return str(tomllib.loads(manifest)["version"])
+
+    version = ".".join(str(part) for part in metadata["version"])
+
+    return version if metadata["rev"] is None else f"{version}-rev{metadata['rev']}"
 
 
 # An operator's own properties are on its RNA type, not on the class's `bl_rna`.

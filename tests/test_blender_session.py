@@ -173,7 +173,7 @@ class VIEW3D_PT_demo(bpy.types.Panel):
 
 
 class DEMO_MT_menu(bpy.types.Menu):
-    bl_label = "Demo"
+    bl_label = "Demo · Demo v1.0.0"
 
     def draw(self, context):
         self.layout.operator("object.demo_missing")
@@ -378,6 +378,7 @@ def test_the_snapshot_lists_what_the_add_on_registers(extension: Path, tmp_path:
         "VIEW3D_PT_demo",
     ]
     assert snapshot["classes"]["OBJECT_OT_demo_modal"]["properties"]["steps"]["default"] == 3
+    assert snapshot["classes"]["DEMO_MT_menu"]["bl_label"] == "Demo · Demo v<version>"
     assert snapshot["preferences"]["count"] == {
         "type": "INT",
         "name": "count",
