@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.14.1 — 2026-10-24
+
+### Bug Fixes
+
+- Run the checks that can use the GPU one at a time, so they don't run it out of memory
+
 ## 1.14.0 — 2026-10-24
 
 ### Features
