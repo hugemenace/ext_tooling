@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.14.2 — 2026-10-24
+
+### Bug Fixes
+
+- Record the add-on's version as a placeholder in registration snapshots, so a release does not change them
+
 ## 1.14.1 — 2026-10-24
 
 ### Bug Fixes
