@@ -117,6 +117,37 @@ def register():
 def unregister():
     pass
 """
+UNRESOLVED = """
+from __future__ import annotations
+
+import bpy
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from bpy.types import Timer
+
+
+class WM_OT_demo_unresolved(bpy.types.Operator):
+    bl_idname = "wm.demo_unresolved"
+    bl_label = "Unresolved"
+    timer: Timer | None = None
+
+
+def register():
+    bpy.utils.register_class(WM_OT_demo_unresolved)
+
+
+def unregister():
+    bpy.utils.unregister_class(WM_OT_demo_unresolved)
+"""
+CHATTY = """
+def register():
+    pass
+
+
+def unregister():
+    print("unregistered")
+"""
 
 
 def git(root: Path, *arguments: str) -> None:
@@ -230,3 +261,21 @@ def test_smoke_reports_a_failing_register(tmp_path: Path) -> None:
     assert len(result.problems) == 1
     assert result.problems[0].startswith("Enabling the add-on failed:")
     assert "register exploded" in result.problems[0]
+
+
+@blender_only
+def test_smoke_reports_what_enabling_prints(tmp_path: Path) -> None:
+    assert BLENDER is not None
+    result = smoke_test(BLENDER, build_addon(tmp_path, UNRESOLVED), "demo")
+
+    assert len(result.problems) == 1
+    assert result.problems[0].startswith("Enabling the add-on printed to Blender's output:")
+    assert "name 'Timer' is not defined" in result.problems[0]
+
+
+@blender_only
+def test_smoke_reports_what_disabling_prints(tmp_path: Path) -> None:
+    assert BLENDER is not None
+    result = smoke_test(BLENDER, build_addon(tmp_path, CHATTY), "demo")
+
+    assert result.problems == ("Disabling the add-on printed to Blender's output:\nunregistered",)

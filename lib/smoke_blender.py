@@ -9,10 +9,13 @@
 # ~~~
 
 
+import os
 import bpy
 import sys
 import json
 import math
+import ctypes
+import tempfile
 import traceback
 import addon_utils
 
@@ -33,6 +36,10 @@ FRACTIONS = (0.37, 0.63)
 
 # Blender stores floats in single precision, so values this close are treated as equal.
 TOLERANCE = 1e-6
+
+# Blender's C code buffers its output, so the C library's buffers are flushed before and after each
+# capture. `ctypes.CDLL(None)` does not work on Windows, so only Python's buffers are flushed there.
+LIBC = ctypes.CDLL(None) if os.name == "posix" else None
 
 
 class SmokeError(Exception):
@@ -105,23 +112,72 @@ def _verify_run(module: str, expected: Path, problems: list[str]) -> int:
 
 def _enable(module: str) -> None:
     errors: list[BaseException] = []
-    # The stubs type `handle_error` as taking no arguments, but Blender passes it the exception.
-    addon_utils.enable(module, default_set=True, handle_error=errors.append)  # pyright: ignore[reportArgumentType]
+
+    def enable() -> None:
+        # The stubs type `handle_error` as taking no arguments, but Blender passes it the exception.
+        addon_utils.enable(module, default_set=True, handle_error=errors.append)  # pyright: ignore[reportArgumentType]
+
+    output = _captured(enable)
 
     if errors:
         raise SmokeError(f"Enabling the add-on failed:\n{_traceback(errors[0])}")
 
     if module not in _addons():
-        raise SmokeError("Enabling the add-on failed without an error; check Blender's output")
+        printed = f"Blender printed:\n{output}" if output else "Blender printed nothing"
+        raise SmokeError(f"Enabling the add-on failed without an error. {printed}")
+
+    if output:
+        raise SmokeError(f"Enabling the add-on printed to Blender's output:\n{output}")
 
 
 def _disable(module: str) -> None:
     errors: list[BaseException] = []
-    # The stubs type `handle_error` as taking no arguments, but Blender passes it the exception.
-    addon_utils.disable(module, default_set=True, handle_error=errors.append)  # pyright: ignore[reportArgumentType]
+
+    def disable() -> None:
+        # The stubs type `handle_error` as taking no arguments, but Blender passes it the exception.
+        addon_utils.disable(module, default_set=True, handle_error=errors.append)  # pyright: ignore[reportArgumentType]
+
+    output = _captured(disable)
 
     if errors:
         raise SmokeError(f"Disabling the add-on failed:\n{_traceback(errors[0])}")
+
+    if output:
+        raise SmokeError(f"Disabling the add-on printed to Blender's output:\n{output}")
+
+
+# Blender prints some problems without raising, such as an annotation it cannot resolve while registering
+# a class. Enabling and disabling should print nothing, so anything printed is reported. The output is
+# caught at the file descriptors, so it includes what Blender's C code prints, not only Python's output.
+def _captured(action: Callable[[], object]) -> str:
+    saved = {descriptor: os.dup(descriptor) for descriptor in (1, 2)}
+
+    with tempfile.TemporaryFile() as file:
+        _flush()
+
+        for descriptor in saved:
+            os.dup2(file.fileno(), descriptor)
+
+        try:
+            action()
+        finally:
+            _flush()
+
+            for descriptor, original in saved.items():
+                os.dup2(original, descriptor)
+                os.close(original)
+
+        file.seek(0)
+
+        return file.read().decode("utf-8", errors="replace").rstrip()
+
+
+def _flush() -> None:
+    sys.stdout.flush()
+    sys.stderr.flush()
+
+    if LIBC is not None:
+        LIBC.fflush(None)
 
 
 def _traceback(error: BaseException) -> str:
