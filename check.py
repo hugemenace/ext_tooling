@@ -14,6 +14,7 @@ import sys
 import argparse
 import tempfile
 import textwrap
+import threading
 import subprocess
 
 from pathlib import Path
@@ -36,6 +37,11 @@ from lib.versions import (
 
 BLENDERS = {"BLENDER_MIN": f"Blender {MINIMUM}", "BLENDER_LATEST": "the latest Blender release"}
 LABELS = {"pass": "pass", "fail": "FAIL", "skip": "skip"}
+
+# The `tests` and `smoke` checks start Blender, which can use the GPU, and a crate's tests can run on
+# the GPU. If two of these checks run at once, the GPU can run out of memory, so they run one at a time.
+GPU_CHECKS = frozenset({"tests", "rust", "smoke"})
+GPU_LOCK = threading.Lock()
 
 # `pytest` exits with 5 if it finds no tests, which is not treated as a failure.
 PYTEST_NO_TESTS = 5
@@ -226,7 +232,15 @@ def _read(path: Path) -> str:
     return path.read_text(encoding="utf-8")
 
 
-def _run(check: Callable[[Project], Outcome], project: Project) -> Outcome:
+def _run(name: str, project: Project) -> Outcome:
+    if name in GPU_CHECKS:
+        with GPU_LOCK:
+            return _checked(CHECKS[name], project)
+
+    return _checked(CHECKS[name], project)
+
+
+def _checked(check: Callable[[Project], Outcome], project: Project) -> Outcome:
     try:
         return check(project)
     except ProjectError as error:
@@ -272,7 +286,7 @@ def main() -> int:
     width = max(len(name) for name in chosen)
 
     with ThreadPoolExecutor(max_workers=len(chosen)) as executor:
-        futures = {name: executor.submit(_run, CHECKS[name], project) for name in chosen}
+        futures = {name: executor.submit(_run, name, project) for name in chosen}
         failed = 0
 
         for name, future in futures.items():

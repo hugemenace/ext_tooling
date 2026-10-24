@@ -10,14 +10,20 @@
 
 
 import os
+import sys
+import time
+import check
 import pytest
 import zipfile
+import threading
 import subprocess
 
 from pathlib import Path
+from typing import Callable
 from sync import write_text
 from lib.smoke import smoke_test
 from lib.versions import Version
+from lib.exit_codes import SUCCESS
 from lib.project import load_project
 from lib.changelog import latest_version
 from check import check_versions, version_sources
@@ -39,6 +45,7 @@ PREFERENCES = """
 import bpy
 import json
 from pathlib import Path
+from typing import Callable
 
 
 class DemoPreferences(bpy.types.AddonPreferences):
@@ -279,3 +286,38 @@ def test_smoke_reports_what_disabling_prints(tmp_path: Path) -> None:
     result = smoke_test(BLENDER, build_addon(tmp_path, CHATTY), "demo")
 
     assert result.problems == ("Disabling the add-on printed to Blender's output:\nunregistered",)
+
+
+def test_the_checks_that_use_the_gpu_run_one_at_a_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    lock = threading.Lock()
+    running: set[str] = set()
+    overlaps: list[frozenset[str]] = []
+    peak = 0
+
+    def fake(name: str) -> Callable[[object], check.Outcome]:
+        def run(project: object) -> check.Outcome:
+            nonlocal peak
+
+            with lock:
+                running.add(name)
+                peak = max(peak, len(running))
+
+                if len(running & check.GPU_CHECKS) > 1:
+                    overlaps.append(frozenset(running))
+
+            time.sleep(0.05)
+
+            with lock:
+                running.discard(name)
+
+            return check.Outcome("pass", "")
+
+        return run
+
+    monkeypatch.setattr(check, "CHECKS", {name: fake(name) for name in check.CHECKS})
+    monkeypatch.setattr(check, "load_project", lambda: None)
+    monkeypatch.setattr(sys, "argv", ["check.py"])
+
+    assert check.main() == SUCCESS
+    assert overlaps == []
+    assert peak > 1
