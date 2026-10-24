@@ -2,7 +2,7 @@
 The README template for every Huge Menace extension repository. sync.py doesn't copy it, so write each README by hand from it:
 
 - Keep the sections below, in this order, with these headings.
-- Replace {name}, {tagline}, {id} and {repository}: the manifest's name, tagline and ID, and the repository's name, such as ext_relay.
+- Replace {name}, {tagline}, {id}, {slug} and {repository}: the manifest's name, tagline and ID, the extension's page on extensions.hugemenace.co, such as select-pro, and the repository's name, such as ext_select_pro.
 - Sections marked "Add-ons only" are left out of the shared repositories (ext_tooling, ext_common). Those say instead which repositories use them, and how, under "Using It".
 - Replace every comment like this one, and delete this one.
 - Write for users first. Links point to public pages only.
@@ -32,20 +32,21 @@ The README template for every Huge Menace extension repository. sync.py doesn't 
 This is the recommended way to install, because Blender then keeps {name} up to date.
 
 1. In Blender, open **Edit › Preferences › Get Extensions**.
-2. Open the **Repositories** menu at the top right, choose **+ › Add Remote Repository**, and enter:
+2. Open the **Repositories** menu, choose **+**, then **Add Remote Repository**.
+3. Enter this URL, turn on **Check for Updates on Startup**, and choose **Create**:
 
    ```
-   https://blender-repo.hugemenace.co/index.json
+   https://extensions.hugemenace.co/index.json
    ```
 
-3. Search for **{name}** and select **Install**.
+4. Search for **{name}** and choose **Install**.
 
-[extensions.hugemenace.co](https://extensions.hugemenace.co) has the same steps with screenshots, and lists every Huge Menace extension.
+[{name}'s page](https://extensions.hugemenace.co/{slug}) has the same steps, and [extensions.hugemenace.co](https://extensions.hugemenace.co) lists every Huge Menace extension.
 
 ### Offline, from GitHub Releases
 
-1. Download `{id}-<version>-<platform>.zip` for your platform from the [latest release](https://github.com/hugemenace/{repository}/releases/latest).
-2. In Blender, open **Edit › Preferences › Get Extensions**, open the menu at the top right, and choose **Install from Disk**.
+1. Download `{id}-<version>-<platform>.zip` for your platform from the [latest release](https://github.com/hugemenace/{repository}/releases/latest), or from [{name}'s page](https://extensions.hugemenace.co/{slug}).
+2. In Blender, open **Edit › Preferences › Get Extensions**, open the menu beside **Repositories**, and choose **Install from Disk**.
 3. Select the zip you downloaded.
 
 Blender doesn't update an extension installed from disk. Install the next release the same way, or switch to the extension repository.
@@ -56,8 +57,11 @@ Blender doesn't update an extension installed from disk. Install the next releas
 
 ## Using It
 
-<!-- Add-ons: where to find it in Blender (menus, panels, shortcuts), then the main workflows, briefly. Link to longer documentation if there is any.
+<!-- Add-ons: where to find it in Blender (menus, panels, shortcuts), then the main workflows, briefly. Keep the line below.
      Shared repositories: which repositories use it, where it is mounted (common/, tooling/), and how to add it to a new one. -->
+
+<!-- Add-ons only: -->
+The full documentation is at [extensions.hugemenace.co/{slug}/docs](https://extensions.hugemenace.co/{slug}/docs).
 
 ## Reporting Issues
 
