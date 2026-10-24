@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.14.0 — 2026-10-24
+
+### Features
+
+- Report anything Blender prints while the smoke check enables or disables an extension
+
 ## 1.13.0 — 2026-10-23
 
 ### Features
