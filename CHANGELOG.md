@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.17.0 — 2026-10-26
+
+### Features
+
+- Read extensions.toml in tooling/lib, with an optional release pin
+- Write the operators and menus an extension registers to dist/allowlist.json
+- Attach the allowlist to each extension release and send extension-released to the usage stats service
+
 ## 1.16.0 — 2026-10-26
 
 ### Features
