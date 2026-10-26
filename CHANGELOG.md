@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.15.0 — 2026-10-26
+
+### Features
+
+- Pin every dev dependency with its wheels' hashes, and install only wheels that match them
+- Fail the Rust checks and builds when Cargo.lock is out of date
+- Wrap the comments in .npmrc files
+
 ## 1.14.2 — 2026-10-24
 
 ### Bug Fixes
