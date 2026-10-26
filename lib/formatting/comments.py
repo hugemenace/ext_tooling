@@ -24,14 +24,21 @@ from .shared import FIRST_LINE, LINE_LIMIT, Problem, StepResult, unchanged
 WORD = re.compile(r"(?:`[^`]*`|\S)+")
 
 # Indented text, list items and tool directives are formatted by hand, so their lines are not rewrapped.
-LAID_OUT = re.compile(r"\s|[-*] |\d+[.)] |(?:pyright|type|noqa|fmt|ruff):")
+LAID_OUT = re.compile(r"\s|[-*] |\d+[.)] |(?:pyright|type|noqa|fmt|ruff):|@|eslint-|prettier-ignore")
 
 # Rust's `///` and `//!` doc comments are wrapped apart from `//` comments and
 # from each other. A line that starts with four or more slashes is not prose.
 MARKERS = {"#": re.compile(r"#"), "//": re.compile(r"//[/!]?(?!/)")}
 
-# TOML, YAML and `.npmrc` files have no banner, so their comment marker is not in `COMMENT_PREFIXES`.
-PREFIXES = {**COMMENT_PREFIXES, ".toml": "#", ".yml": "#", ".yaml": "#", ".npmrc": "#"}
+# In TypeScript and JavaScript, a line that starts with `///` is a compiler directive, not a doc comment.
+SCRIPT_MARKER = re.compile(r"//(?!/)")
+
+# TOML, YAML, `.npmrc`, TypeScript, `.mjs` and JSONC files have no
+# banner, so their comment marker is not in `COMMENT_PREFIXES`.
+PREFIXES = {
+    **COMMENT_PREFIXES, ".toml": "#", ".yml": "#", ".yaml": "#", ".npmrc": "#", ".ts": "//", ".mjs": "//",
+    ".jsonc": "//",
+}
 YAML_SUFFIXES = {".yml", ".yaml"}
 
 # An `.npmrc` comment is a line that starts with `#`, as in TOML. `.npmrc`
@@ -40,6 +47,12 @@ TOML_COMMENT_SUFFIXES = {".toml", ".npmrc"}
 
 # Rust nests block comments, and Slang ends a block comment at the first `*/`, as C does.
 NESTED_BLOCK_COMMENTS = {".rs"}
+
+SCRIPT_SUFFIXES = {".ts", ".js", ".mjs", ".jsonc"}
+
+SCRIPT_QUOTES = "'\"`"
+
+ONE_LINE_QUOTES = ("'", '"')
 
 TOML_MULTILINE_QUOTES = ('"""', "'''")
 
@@ -104,8 +117,10 @@ def _prose_comments(source: str, lines: list[str], suffix: str) -> dict[int, _Co
     else:
         found = _slash_comments(lines, suffix)
 
+    marker = SCRIPT_MARKER if suffix in SCRIPT_SUFFIXES else MARKERS[prefix]
+
     for row, indent, comment in found:
-        prose = _prose(indent, comment, MARKERS[prefix])
+        prose = _prose(indent, comment, marker)
 
         if row > banner and prose is not None:
             comments[row] = prose
@@ -127,7 +142,7 @@ def _python_comments(source: str, lines: list[str]) -> Iterator[tuple[int, str, 
 
 
 def _slash_comments(lines: list[str], suffix: str) -> Iterator[tuple[int, str, str]]:
-    scanner = _Scanner(nested=suffix in NESTED_BLOCK_COMMENTS)
+    scanner = _Scanner(nested=suffix in NESTED_BLOCK_COMMENTS, script=suffix in SCRIPT_SUFFIXES)
 
     for row, line in enumerate(lines, start=FIRST_LINE):
         text = line.lstrip()
@@ -239,9 +254,14 @@ def _prose(indent: str, comment: str, marker: re.Pattern[str]) -> _Comment | Non
 # A line that starts with `//` is a comment only if it is not inside a string or a block
 # comment. So this tracks strings, raw strings, character literals and block comments. A
 # Rust lifetime such as `'a` has no closing quote, so `CHARACTER` does not match it.
+#
+# In TypeScript and JavaScript, a regular expression is read as code, so a quote inside one opens a string. A quoted
+# string cannot continue past its line without a backslash, so the string is closed at the end of the line. A
+# template literal ends at the next backtick that is not escaped, so a template nested inside `${}` is not supported.
 class _Scanner:
-    def __init__(self, nested: bool) -> None:
+    def __init__(self, nested: bool, script: bool) -> None:
         self.nested = nested
+        self.script = script
         self.depth = 0
         self.closing: str | None = None
         self.escapes = False
@@ -262,6 +282,9 @@ class _Scanner:
                 return
             else:
                 index = self._read_code(line, index)
+
+        if self.script and self.closing in ONE_LINE_QUOTES and not line.endswith("\\\n"):
+            self.closing = None
 
     def _read_block_comment(self, line: str, index: int) -> int:
         if line.startswith("*/", index):
@@ -293,6 +316,13 @@ class _Scanner:
             self.depth = 1
 
             return index + len("/*")
+
+        if self.script:
+            if line[index] in SCRIPT_QUOTES:
+                self.closing = line[index]
+                self.escapes = True
+
+            return index + 1
 
         if (raw := RAW_STRING.match(line, index)) is not None:
             self.closing = '"' + raw.group("hashes")

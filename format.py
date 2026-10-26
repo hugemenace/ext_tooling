@@ -43,7 +43,7 @@ STEP_SUFFIXES = {
     "imports": {".py"},
     "spacing": {".py"},
     "wrapping": {".py"},
-    "comments": {".py", ".rs", ".slang", ".toml", ".yml", ".yaml", ".npmrc"},
+    "comments": {".py", ".rs", ".slang", ".toml", ".yml", ".yaml", ".npmrc", ".ts", ".js", ".mjs", ".jsonc"},
     "length": {".py", ".rs", ".slang"},
 }
 

@@ -10,8 +10,8 @@
 
 
 from pathlib import Path
-from format import format_suffix
 from lib.formatting.shared import LINE_LIMIT
+from format import STEP_SUFFIXES, format_suffix
 from lib.formatting.comments import format_comments
 from lib.formatting.headers import Banner, format_header
 
@@ -210,3 +210,47 @@ def test_npmrc_comments_are_wrapped() -> None:
     source = "# a\n# comment\nignore-scripts=true\n"
 
     assert formatted(source, ".npmrc") == "# a comment\nignore-scripts=true\n"
+
+
+def test_script_comments_wrap_like_python() -> None:
+    source = "function f() {\n    // Two short\n    // lines.\n}\n"
+
+    for suffix in (".ts", ".js", ".mjs", ".jsonc"):
+        assert formatted(source, suffix) == "function f() {\n    // Two short lines.\n}\n"
+
+
+def test_script_directives_are_kept() -> None:
+    source = (
+        '/// <reference types="vitest" />\n/// <reference types="node" />\n'
+        "// @ts-expect-error\n// a comment after a directive\n"
+        "// prettier-ignore\n// eslint-disable-next-line\n"
+    )
+
+    assert formatted(source, ".ts") == source
+
+
+def test_slashes_inside_script_strings_and_block_comments_are_ignored() -> None:
+    source = (
+        "const a = `\n// not\n// a comment\n`;\n"
+        "const b = `\\`\n// not\n// a comment\n`;\n"
+        "/* outer /* inner */\n// a\n// comment\n"
+        "/*\n// not\n// a comment\n*/\n"
+        'const c = "//" + \'//\';\n'
+        "const d = '\\\n// not\n// a comment\n';\n"
+        "// also a\n// comment\n"
+    )
+    expected = source.replace("// a\n// comment\n", "// a comment\n").replace(
+        "// also a\n// comment\n", "// also a comment\n"
+    )
+
+    assert formatted(source, ".ts") == expected
+
+
+def test_an_unclosed_script_quote_ends_with_its_line() -> None:
+    source = "const quote = /[\"']/;\n// a\n// comment\n"
+
+    assert formatted(source, ".ts") == "const quote = /[\"']/;\n// a comment\n"
+
+
+def test_a_script_suffix_is_formatted() -> None:
+    assert all(suffix in STEP_SUFFIXES["comments"] for suffix in (".ts", ".js", ".mjs", ".jsonc"))

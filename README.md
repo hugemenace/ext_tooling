@@ -6,7 +6,7 @@ Every Huge Menace extension repository mounts this one as its `tooling/` submodu
 
 ## Features
 
-- **Formatting:** `format.py` applies the shared code style: import order, blank lines, banner headers, wrapping long lines at their brackets, comment wrapping, line length and quotes. It formats Rust with rustfmt, and wraps the comments in Rust, Slang, TOML and YAML the same way as in Python.
+- **Formatting:** `format.py` applies the shared code style: import order, blank lines, banner headers, wrapping long lines at their brackets, comment wrapping, line length and quotes. It formats Rust with rustfmt, and wraps the comments in Rust, Slang, TOML, YAML, TypeScript, JavaScript and JSONC the same way as in Python.
 - **Checks:** `check.py` runs ruff, basedpyright in strict mode, pytest, Rust's fmt, clippy and tests, a version check, and a smoke test in both the minimum and the latest Blender.
 - **Smoke test:** each zip is installed into a throwaway Blender profile and enabled and disabled twice, and preferences must survive a restart.
 - **Native modules:** `build_native.py` builds Rust crates with maturin for each of Blender's platforms.

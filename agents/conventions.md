@@ -130,10 +130,10 @@ Ignore rules for one repository go in a `.gitignore` inside the folder they appl
   - A trailing comment stays on the first line, where `# pyright: ignore` still covers the error.
   - Lines it can't wrap are left for you and reported by the length check: a line with no brackets, a long string, a bracket inside a chain of `and`, `or` or a conditional expression (wrap the chain in parentheses), and a line that continues a bracket opened on an earlier line.
 - **Comments** that run over one line are wrapped onto the fewest lines that fit, with the lines as even as possible, so none trails off with a word or two.
-  - `format.py` rewraps each block of comment lines at the same indent as one paragraph, in Python, Rust, Slang, TOML and YAML. A bare `#` or `//` line separates paragraphs.
+  - `format.py` rewraps each block of comment lines at the same indent as one paragraph, in Python, Rust, Slang, TOML, YAML, TypeScript, JavaScript and JSONC. A bare `#` or `//` line separates paragraphs.
   - Lines inside strings are not comments, so they are left alone. That includes TOML's multi-line strings and YAML's block scalars, such as a `run: |` script in a workflow.
   - A `.template` file is formatted as the file it becomes, so `ci.yml.template` is formatted as YAML.
-  - Lines it can't reflow keep their layout: indented text, list items (`- `, `* `, `1. `) and directives such as `# pyright:`.
+  - Lines it can't reflow keep their layout: indented text, list items (`- `, `* `, `1. `) and directives such as `# pyright:`, `// @ts-expect-error`, `// prettier-ignore` and TypeScript's `///` lines.
 - **Indentation** is 4 spaces in every file type. The shared `.editorconfig` also sets LF line endings, a final newline and no trailing whitespace.
 - **Quotes** are double quotes, including dictionary keys and Blender enum values (`{"FINISHED"}`). A string switches to single quotes only when it contains a double quote.
 - **Banner header.** Every `.py`, `.rs`, `.slang`, `.js` and `.sh` file starts with the repository's ASCII banner, a `<name>: <tagline>` line and the copyright line, ending in `~~~`. Two blank lines follow it, or one in Rust, where rustfmt allows no more.
