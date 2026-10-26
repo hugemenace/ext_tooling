@@ -51,24 +51,27 @@ jobs:
         name: Create the app token
         id: app-token
         if: env.APP_ID != ''
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
         with:
           client-id: ${{ env.APP_ID }}
           private-key: ${{ secrets.HM_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           permission-contents: read
 
+      # The installed packages and the crates' build scripts run code, so the
+      # token is not kept in the git config. No later step needs git to sign in.
       - &checkout
         name: Check out
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           token: ${{ steps.app-token.outputs.token || github.token }}
           submodules: recursive
           fetch-depth: 0
+          persist-credentials: false
 
       - &python
         name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: "3.14"
 
@@ -147,7 +150,7 @@ jobs:
         run: python "$TOOLING/build_native.py" --platform "${{ matrix.platform }}"
 
       - name: Upload the native modules
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-${{ matrix.platform }}
           # Including `ext.toml` makes the paths relative to the repository
@@ -178,7 +181,7 @@ jobs:
 
       - name: Download the native modules
         if: needs.build.result == 'success'
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: native-*
           merge-multiple: true
@@ -235,7 +238,7 @@ jobs:
       - name: Create the extension repository's token
         id: dispatch-token
         if: env.PUBLISH == 'release' && needs.plan.outputs.extension == 'true'
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
         with:
           client-id: ${{ env.APP_ID }}
           private-key: ${{ secrets.HM_APP_PRIVATE_KEY }}
