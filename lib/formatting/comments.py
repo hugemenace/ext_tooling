@@ -30,9 +30,13 @@ LAID_OUT = re.compile(r"\s|[-*] |\d+[.)] |(?:pyright|type|noqa|fmt|ruff):")
 # from each other. A line that starts with four or more slashes is not prose.
 MARKERS = {"#": re.compile(r"#"), "//": re.compile(r"//[/!]?(?!/)")}
 
-# TOML and YAML files have no banner, so their comment marker is not in `COMMENT_PREFIXES`.
-PREFIXES = {**COMMENT_PREFIXES, ".toml": "#", ".yml": "#", ".yaml": "#"}
+# TOML, YAML and `.npmrc` files have no banner, so their comment marker is not in `COMMENT_PREFIXES`.
+PREFIXES = {**COMMENT_PREFIXES, ".toml": "#", ".yml": "#", ".yaml": "#", ".npmrc": "#"}
 YAML_SUFFIXES = {".yml", ".yaml"}
+
+# An `.npmrc` comment is a line that starts with `#`, as in TOML. `.npmrc`
+# has no multi-line strings, so the TOML reader finds its comments.
+TOML_COMMENT_SUFFIXES = {".toml", ".npmrc"}
 
 # Rust nests block comments, and Slang ends a block comment at the first `*/`, as C does.
 NESTED_BLOCK_COMMENTS = {".rs"}
@@ -93,7 +97,7 @@ def _prose_comments(source: str, lines: list[str], suffix: str) -> dict[int, _Co
 
     if suffix == ".py":
         found = _python_comments(source, lines)
-    elif suffix == ".toml":
+    elif suffix in TOML_COMMENT_SUFFIXES:
         found = _toml_comments(lines)
     elif suffix in YAML_SUFFIXES:
         found = _yaml_comments(lines)

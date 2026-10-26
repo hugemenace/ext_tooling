@@ -198,3 +198,15 @@ def test_a_template_is_formatted_as_the_file_it_names() -> None:
     assert format_suffix(Path("templates/ci.yml.template")) == ".yml"
     assert format_suffix(Path("templates/LICENSE.template")) == ""
     assert format_suffix(Path("rust-toolchain.toml")) == ".toml"
+
+
+def test_a_file_named_with_a_leading_dot_is_formatted_by_its_name() -> None:
+    assert format_suffix(Path("site/.npmrc")) == ".npmrc"
+    assert format_suffix(Path("templates/.npmrc.template")) == ".npmrc"
+    assert format_suffix(Path("Makefile")) == ""
+
+
+def test_npmrc_comments_are_wrapped() -> None:
+    source = "# a\n# comment\nignore-scripts=true\n"
+
+    assert formatted(source, ".npmrc") == "# a comment\nignore-scripts=true\n"

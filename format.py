@@ -43,7 +43,7 @@ STEP_SUFFIXES = {
     "imports": {".py"},
     "spacing": {".py"},
     "wrapping": {".py"},
-    "comments": {".py", ".rs", ".slang", ".toml", ".yml", ".yaml"},
+    "comments": {".py", ".rs", ".slang", ".toml", ".yml", ".yaml", ".npmrc"},
     "length": {".py", ".rs", ".slang"},
 }
 
@@ -76,8 +76,12 @@ class Outcome:
 
 # `sync.py` copies a template into other repositories as the file it names, such as
 # `ci.yml`. So a template is formatted as that file, which keeps each copy formatted.
+#
+# A name that starts with a dot, such as `.npmrc`, has no suffix, so the name itself is used as the file's type.
 def format_suffix(path: Path) -> str:
-    return Path(path.stem).suffix if path.suffix == TEMPLATE_SUFFIX else path.suffix
+    named = Path(path.stem) if path.suffix == TEMPLATE_SUFFIX else path
+
+    return named.suffix or (named.name if named.name.startswith(".") else "")
 
 
 def format_source(source: str, path: Path, settings: Settings) -> tuple[str, tuple[tuple[str, Problem], ...]]:
