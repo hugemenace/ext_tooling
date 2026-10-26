@@ -63,9 +63,10 @@ Run them from the repository root.
 | Run every check | `python tooling/check.py [--only <checks> \| --skip <checks>]` |
 | Build the native modules for this machine | `python tooling/build_native.py` |
 | Build the extension zips into `dist/` | `python tooling/package.py [--platform <name>]` |
+| Write the names the usage stats can count to `dist/allowlist.json` | `python tooling/allowlist.py` |
 | Release | `python tooling/release.py [patch \| minor \| major \| X.Y.Z] [--dry-run]` |
 
-Each script's `--help` lists the rest of its options. The smoke test and packaging find Blender through the `BLENDER_MIN` and `BLENDER_LATEST` environment variables. On Linux, `python tooling/install_blender.py --into <folder>` downloads both builds and prints those variables, and `python tooling/install_slangc.py --into <folder>` downloads the pinned `slangc` and prints the folder to add to `PATH`.
+Each script's `--help` lists the rest of its options. The smoke test, packaging and `allowlist.py` find Blender through the `BLENDER_MIN` and `BLENDER_LATEST` environment variables. On Linux, `python tooling/install_blender.py --into <folder>` downloads both builds and prints those variables, and `python tooling/install_slangc.py --into <folder>` downloads the pinned `slangc` and prints the folder to add to `PATH`.
 
 ### CI
 
