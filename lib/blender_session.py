@@ -20,9 +20,9 @@ from pathlib import Path
 from dataclasses import dataclass
 from collections.abc import Mapping, Sequence
 
-from .smoke import REPOSITORY
 from .native import host_platform
 from .packaging import is_included
+from .blender_profile import REPOSITORY
 from .project import ProjectError, load_project
 
 
