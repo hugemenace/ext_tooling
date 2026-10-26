@@ -78,8 +78,11 @@ def bootstrap(project: Project, python: str, recreate: bool) -> None:
     if recreate or not venv.is_dir():
         run([python, "-m", "venv", "--clear", str(venv)], project.root)
 
+    # A package built from source runs its own build code, so only wheels are
+    # installed. Each wheel must match a hash that `pin_requirements.py` wrote.
     requirements = project.tooling / "requirements-dev.txt"
-    run([str(venv_python), "-m", "pip", "install", "-r", str(requirements)], project.root)
+    install = ["install", "--only-binary", ":all:", "--require-hashes", "-r", str(requirements)]
+    run([str(venv_python), "-m", "pip", *install], project.root)
 
     if not patch_stubs(venv):
         print("bootstrap: the bpy stubs weren't found, so Context's properties are left unpatched", file=sys.stderr)

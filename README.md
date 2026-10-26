@@ -97,6 +97,7 @@ python check.py
 - Here the scripts are at the repository root, so the commands drop `tooling/`.
 - `bootstrap.py` needs Python 3.14, the version CI uses. It creates `.venv` with the development dependencies, and `--hook` installs a hook that checks commit messages.
 - `check.py` runs every check a release needs.
+- `pin_requirements.py` writes the hashes in `requirements-dev.txt`, after a version there is changed.
 
 ## Contributing
 

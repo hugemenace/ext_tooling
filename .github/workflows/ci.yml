@@ -144,7 +144,7 @@ jobs:
       - name: Install the Rust target and maturin
         run: |
           rustup target add "${{ matrix.target }}"
-          python -m pip install maturin --constraint "$TOOLING/requirements-dev.txt"
+          python -m pip install maturin --only-binary :all: --constraint "$TOOLING/requirements-dev.txt"
 
       - name: Build the native modules
         run: python "$TOOLING/build_native.py" --platform "${{ matrix.platform }}"
