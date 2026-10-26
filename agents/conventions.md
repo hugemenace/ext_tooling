@@ -52,7 +52,8 @@ Stage the move before running `bootstrap.py`. It runs `git submodule update`, wh
 
 - uses relative imports only, and never assumes its own top-level name;
 - registers no Blender class with a fixed idname;
-- takes anything that needs a name, prefix or URL from the `Host` record the add-on passes in at bootstrap.
+- takes anything that differs between add-ons, such as a name, prefix or URL, from the `Host` record the add-on passes in at bootstrap;
+- keeps constants that are shared across every add-on, such as the usage stats service's address, in itself, so each has one source.
 
 
 ## Commands
