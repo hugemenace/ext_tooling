@@ -41,9 +41,12 @@ A repository named `ext_<name>` is checked out or mounted as a folder named `<na
 ```
 git -C tooling fetch origin tag v1.2.0
 git -C tooling checkout v1.2.0
+git add tooling
 ```
 
 Fetch the one tag you need. `ext_tooling`'s major version tag (`v1`) moves with every release, so `git fetch --tags` in an existing clone refuses to update it and fails. Nothing local uses that tag, so the error is safe to avoid this way.
+
+Stage the move before running `bootstrap.py`. It runs `git submodule update`, which checks out the commit the index records, so an unstaged move is undone.
 
 **`common` is vendored, not installed.** Each add-on carries its own copy, so `common`:
 
