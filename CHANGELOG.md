@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.16.0 — 2026-10-26
+
+### Features
+
+- Wrap the comments in TypeScript, JavaScript and JSONC files
+- Read GitHub releases and download their assets in tooling/lib
+
 ## 1.15.1 — 2026-10-26
 
 Maintenance release.
