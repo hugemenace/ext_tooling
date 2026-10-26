@@ -33,7 +33,7 @@ class BuildError(Exception):
 
 def build_crate(crate: Path, target: Platform) -> Path:
     with tempfile.TemporaryDirectory() as wheels:
-        command = [MATURIN, "build", "--release", "--target", target.rust_target, "--out", wheels]
+        command = [MATURIN, "build", "--release", "--locked", "--target", target.rust_target, "--out", wheels]
         print(f"$ {' '.join(command)}  (in {crate})", flush=True)
 
         if subprocess.run(command, cwd=crate).returncode != 0:

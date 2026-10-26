@@ -89,10 +89,11 @@ def check_rust(project: Project) -> Outcome:
     if not project.crates:
         return Outcome("skip", "no crates in ext.toml")
 
+    # With `--locked`, cargo fails rather than choose crate versions that `Cargo.lock` does not pin.
     commands = [
         ["cargo", "fmt", "--check"],
-        ["cargo", "clippy", "--all-targets", "--quiet", "--", "--deny", "warnings"],
-        ["cargo", "test", "--no-default-features", "--quiet"],
+        ["cargo", "clippy", "--locked", "--all-targets", "--quiet", "--", "--deny", "warnings"],
+        ["cargo", "test", "--locked", "--no-default-features", "--quiet"],
     ]
     outcomes = [_commands(project.root / crate, commands) for crate in project.crates]
     failures = [outcome.detail for outcome in outcomes if outcome.status == "fail"]
