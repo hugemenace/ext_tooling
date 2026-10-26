@@ -405,7 +405,7 @@ If a user would notice the change, it isn't `chore`.
 **CI:**
 
 - Every push to `main` and every pull request runs `check.py` on Linux, building only the Linux native module.
-- Pushing a `vX.Y.Z` tag builds every platform in `ext.toml`, runs the checks, packages and validates the zips, and publishes the GitHub release with that version's changelog section as its notes. A stable extension release then triggers the extension repository's rebuild.
+- Pushing a `vX.Y.Z` tag builds every platform in `ext.toml`, runs the checks, packages and validates the zips, and publishes the GitHub release with that version's changelog section as its notes. A stable extension release also carries `allowlist.json`, then triggers the extension repository's rebuild and the usage stats service's deploy.
 - A prerelease is started by hand: run the CI workflow with a version and a rev number. It publishes `vX.Y.Z-revN` as a GitHub prerelease, never to the extension repository.
 - Every action a workflow uses is pinned to a full commit SHA, with its version in a comment, because a tag can be moved to other code. Pin a release that is at least 7 days old.
 

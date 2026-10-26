@@ -27,10 +27,11 @@ defaults:
     shell: bash
 
 env:
-  # The organisation app reads the private submodules and triggers the extension repository's build.
-  # Pull requests from forks do not receive secrets, so they check out with the workflow's own token.
+  # The organisation app reads the private submodules, and triggers the extension repository's build and the usage stats
+  # service's deploy. Pull requests from forks do not receive secrets, so they check out with the workflow's own token.
   APP_ID: ${{ secrets.HM_APP_ID }}
   EXTENSION_REPOSITORY: ext_repository
+  TELEMETRY_REPOSITORY: ext_telemetry
 
 jobs:
   plan:
@@ -216,6 +217,12 @@ jobs:
             python "$TOOLING/package.py"
           fi
 
+      # The usage stats service only counts the operators and menus a
+      # released version registers, so the release carries their names.
+      - name: List the names the usage stats count
+        if: env.PUBLISH == 'release' && needs.plan.outputs.extension == 'true'
+        run: python "$TOOLING/allowlist.py"
+
       - name: Publish the GitHub release
         if: env.PUBLISH != ''
         env:
@@ -233,9 +240,9 @@ jobs:
 
           python "$TOOLING/release.py" "$version" --notes > "$RUNNER_TEMP/notes.md"
           shopt -s nullglob
-          gh release create "$tag" --title "$tag" --notes-file "$RUNNER_TEMP/notes.md" "${options[@]}" dist/*.zip
+          gh release create "$tag" --title "$tag" --notes-file "$RUNNER_TEMP/notes.md" "${options[@]}" dist/*.zip dist/*.json
 
-      - name: Create the extension repository's token
+      - name: Create the dispatch token
         id: dispatch-token
         if: env.PUBLISH == 'release' && needs.plan.outputs.extension == 'true'
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
@@ -243,7 +250,7 @@ jobs:
           client-id: ${{ env.APP_ID }}
           private-key: ${{ secrets.HM_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
-          repositories: ${{ env.EXTENSION_REPOSITORY }}
+          repositories: ${{ env.EXTENSION_REPOSITORY }},${{ env.TELEMETRY_REPOSITORY }}
           permission-contents: write
 
       - name: Rebuild the extension repository
@@ -252,6 +259,16 @@ jobs:
           GH_TOKEN: ${{ steps.dispatch-token.outputs.token }}
         run: |
           gh api "repos/$GITHUB_REPOSITORY_OWNER/$EXTENSION_REPOSITORY/dispatches" \
+            --raw-field event_type=extension-released \
+            --raw-field "client_payload[repository]=$GITHUB_REPOSITORY" \
+            --raw-field "client_payload[tag]=$GITHUB_REF_NAME"
+
+      - name: Redeploy the usage stats service
+        if: steps.dispatch-token.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ steps.dispatch-token.outputs.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY_OWNER/$TELEMETRY_REPOSITORY/dispatches" \
             --raw-field event_type=extension-released \
             --raw-field "client_payload[repository]=$GITHUB_REPOSITORY" \
             --raw-field "client_payload[tag]=$GITHUB_REF_NAME"
