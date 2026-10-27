@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.18.0 — 2026-10-27
+
+### Features
+
+- Package stable releases as formal releases, and attach an allowlist to prereleases and send them to the usage stats service
+
 ## 1.17.0 — 2026-10-26
 
 ### Features
