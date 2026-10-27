@@ -47,8 +47,22 @@ def test_only_stable_releases_are_read_with_every_asset() -> None:
     ]
 
 
+def test_prereleases_are_read_only_when_asked_for() -> None:
+    data = [
+        release_data("v1.1.0"),
+        release_data("v1.2.0-rev1", prerelease=True),
+        release_data("v1.2.0-rev2", draft=True, prerelease=True),
+        release_data("v1.2.0", prerelease=True),
+        release_data("nightly", prerelease=True),
+    ]
+
+    assert [release.tag for release in parse_releases(data)] == ["v1.1.0"]
+    assert [release.tag for release in parse_releases(data, prereleases=True)] == ["v1.1.0", "v1.2.0-rev1"]
+
+
 def test_a_release_carries_its_tag_as_a_version() -> None:
     assert Release("v1.10.0", ()).version == Version(1, 10, 0)
+    assert Release("v1.11.0-rev4", ()).version == Version(1, 11, 0)
 
 
 def test_the_token_comes_from_the_environment_before_gh(monkeypatch: pytest.MonkeyPatch) -> None:

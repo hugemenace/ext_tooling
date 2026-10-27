@@ -21,6 +21,7 @@ from .versions import Version, VersionError, stamp_metadata, stamp_manifest
 ALWAYS_EXCLUDED = ("tooling", "tests", "__pycache__")
 MANIFEST_PLATFORMS = re.compile(r"^platforms\s*=\s*\[[^\]]*\]\n?", re.MULTILINE)
 MANIFEST_VERSION_LINE = re.compile(r"^version\s*=.*\n", re.MULTILINE)
+FORMAL_RELEASE = "formal_release"
 
 
 def is_included(path: str, patterns: tuple[str, ...]) -> bool:
@@ -61,21 +62,30 @@ def packaged_manifest(manifest: str, version: Version, platforms: list[Platform]
     return manifest[:match.end()] + line + manifest[match.end():]
 
 
-def packaged_init(init: str, version: Version, commit_hash: str, rev: int | None) -> str:
+# An add-on made before formal releases existed has no `formal_release` in its `METADATA`. Only a formal
+# release needs the key, so any other build does not require it, and sets it to `False` if it is there.
+def packaged_init(init: str, version: Version, commit_hash: str, rev: int | None, formal_release: bool = False) -> str:
     init = stamp_metadata(init, version)
     init = _stamp_metadata_value(init, "hash", f'"{commit_hash}"')
+    init = _stamp_metadata_value(init, "rev", "None" if rev is None else str(rev))
 
-    return _stamp_metadata_value(init, "rev", "None" if rev is None else str(rev))
+    if formal_release or _metadata_value(FORMAL_RELEASE).search(init):
+        init = _stamp_metadata_value(init, FORMAL_RELEASE, str(formal_release))
+
+    return init
 
 
 def _stamp_metadata_value(init: str, key: str, value: str) -> str:
-    pattern = re.compile(rf'(?P<prefix>^METADATA\b.*?"{key}":\s*)[^,\n}}]+', re.MULTILINE | re.DOTALL)
-    result, count = pattern.subn(lambda match: match.group("prefix") + value, init, count=1)
+    result, count = _metadata_value(key).subn(lambda match: match.group("prefix") + value, init, count=1)
 
     if count == 0:
         raise VersionError(f'METADATA in __init__.py has no "{key}"')
 
     return result
+
+
+def _metadata_value(key: str) -> re.Pattern[str]:
+    return re.compile(rf'(?P<prefix>^METADATA\b.*?"{key}":\s*)[^,\n}}]+', re.MULTILINE | re.DOTALL)
 
 
 def _matches(path: str, pattern: str) -> bool:

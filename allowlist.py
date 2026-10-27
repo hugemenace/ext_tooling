@@ -34,12 +34,13 @@ def _parse_arguments() -> argparse.Namespace:
             "stats can count."
         ),
     )
+    parser.add_argument("--version", help="A prerelease's version, which the list is for instead of the manifest's.")
 
     return parser.parse_args()
 
 
 def main() -> int:
-    _parse_arguments()
+    arguments = _parse_arguments()
     blender = os.environ.get("BLENDER_MIN")
 
     if not blender:
@@ -58,7 +59,7 @@ def main() -> int:
         if project.platforms and host not in project_platforms(project):
             raise ProjectError(f"ext.toml doesn't list this machine's platform, {host.name}")
 
-        build = current_build(project, None, None)
+        build = current_build(project, arguments.version, None)
 
         with tempfile.TemporaryDirectory() as directory:
             archive = package(project, [host] if project.platforms else [], build, Path(directory))

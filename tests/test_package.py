@@ -17,8 +17,8 @@ import subprocess
 
 from pathlib import Path
 from sync import write_text
-from lib.versions import Version
 from build_native import build_matrix
+from lib.versions import Version, VersionError
 from lib.project import ProjectError, load_project
 from package import Build, PackageError, package, current_build
 from lib.packaging import zip_name, is_included, packaged_init, packaged_manifest
@@ -95,6 +95,17 @@ def test_metadata_gets_the_version_hash_and_rev() -> None:
     packaged = packaged_init(INIT, Version(1, 2, 0), "abc123", 3)
 
     assert packaged == 'METADATA = {\n    "version": (1, 2, 0),\n    "hash": "abc123",\n    "rev": 3,\n}\n'
+
+
+def test_only_a_formal_release_needs_and_sets_the_formal_release_flag() -> None:
+    marked = INIT.replace('    "rev": None,\n', '    "rev": None,\n    "formal_release": False,\n')
+
+    assert '"formal_release": True,' in packaged_init(marked, Version(1, 2, 0), "abc123", None, formal_release=True)
+    assert '"formal_release": False,' in packaged_init(marked, Version(1, 2, 0), "abc123", None)
+    assert "formal_release" not in packaged_init(INIT, Version(1, 2, 0), "abc123", None)
+
+    with pytest.raises(VersionError, match='no "formal_release"'):
+        packaged_init(INIT, Version(1, 2, 0), "abc123", None, formal_release=True)
 
 
 def test_package_writes_only_included_files_and_the_platform_binary(extension: Path) -> None:

@@ -208,20 +208,29 @@ jobs:
       - name: Check
         run: python "$TOOLING/check.py"
 
+      # Only a formal release sends its usage stats to the production service. Every other build, including a
+      # prerelease, sends them to staging. A repository whose tooling predates the flag cannot mark its zips.
       - name: Package
         if: env.PUBLISH != '' && needs.plan.outputs.extension == 'true'
         run: |
           if [ "$PUBLISH" = prerelease ]; then
             python "$TOOLING/package.py" --version "$VERSION" --rev "$REV"
+          elif grep --quiet -- "--formal-release" "$TOOLING/package.py"; then
+            python "$TOOLING/package.py" --formal-release
           else
             python "$TOOLING/package.py"
           fi
 
-      # The usage stats service only counts the operators and menus a
-      # released version registers, so the release carries their names.
+      # The usage stats service only counts the operators and menus a published version registers,
+      # so the release carries their names. A repository whose tooling predates the list has none.
       - name: List the names the usage stats count
-        if: env.PUBLISH == 'release' && needs.plan.outputs.extension == 'true'
-        run: python "$TOOLING/allowlist.py"
+        if: env.PUBLISH != '' && needs.plan.outputs.extension == 'true'
+        run: |
+          if [ "$PUBLISH" = release ] && [ -f "$TOOLING/allowlist.py" ]; then
+            python "$TOOLING/allowlist.py"
+          elif [ "$PUBLISH" = prerelease ] && grep --quiet -- "--version" "$TOOLING/allowlist.py" 2>/dev/null; then
+            python "$TOOLING/allowlist.py" --version "$VERSION"
+          fi
 
       - name: Publish the GitHub release
         if: env.PUBLISH != ''
@@ -241,10 +250,11 @@ jobs:
           python "$TOOLING/release.py" "$version" --notes > "$RUNNER_TEMP/notes.md"
           shopt -s nullglob
           gh release create "$tag" --title "$tag" --notes-file "$RUNNER_TEMP/notes.md" "${options[@]}" dist/*.zip dist/*.json
+          echo "TAG=$tag" >> "$GITHUB_ENV"
 
       - name: Create the dispatch token
         id: dispatch-token
-        if: env.PUBLISH == 'release' && needs.plan.outputs.extension == 'true'
+        if: env.PUBLISH != '' && needs.plan.outputs.extension == 'true'
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
         with:
           client-id: ${{ env.APP_ID }}
@@ -253,8 +263,9 @@ jobs:
           repositories: ${{ env.EXTENSION_REPOSITORY }},${{ env.TELEMETRY_REPOSITORY }}
           permission-contents: write
 
+      # Prereleases are not listed in the extension repository.
       - name: Rebuild the extension repository
-        if: steps.dispatch-token.outcome == 'success'
+        if: steps.dispatch-token.outcome == 'success' && env.PUBLISH == 'release'
         env:
           GH_TOKEN: ${{ steps.dispatch-token.outputs.token }}
         run: |
@@ -263,6 +274,7 @@ jobs:
             --raw-field "client_payload[repository]=$GITHUB_REPOSITORY" \
             --raw-field "client_payload[tag]=$GITHUB_REF_NAME"
 
+      # A prerelease only changes the staging service's allowlist, and a release changes both services' allowlists.
       - name: Redeploy the usage stats service
         if: steps.dispatch-token.outcome == 'success'
         env:
@@ -271,4 +283,5 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY_OWNER/$TELEMETRY_REPOSITORY/dispatches" \
             --raw-field event_type=extension-released \
             --raw-field "client_payload[repository]=$GITHUB_REPOSITORY" \
-            --raw-field "client_payload[tag]=$GITHUB_REF_NAME"
+            --raw-field "client_payload[tag]=$TAG" \
+            --raw-field "client_payload[prerelease]=$([ "$PUBLISH" = prerelease ] && echo true || echo false)"

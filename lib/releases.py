@@ -9,6 +9,7 @@
 # ~~~
 
 
+import re
 import os
 import json
 import shutil
@@ -30,6 +31,9 @@ USER_AGENT = "hugemenace-ext-tooling"
 TOKEN_VARIABLE = "GITHUB_TOKEN"
 REDIRECTS = (301, 302, 303, 307, 308)
 
+PRERELEASE_TAG = re.compile(r"^v\d+\.\d+\.\d+-rev\d+$")
+PRERELEASE_SUFFIX = re.compile(r"-rev\d+$")
+
 # Each repository publishes a release a few times a year, so the most recent 100 cover every release a build could need.
 PER_PAGE = 100
 
@@ -49,16 +53,17 @@ class Release:
     tag: str
     assets: tuple[Asset, ...]
 
+    # A prerelease's tag ends in `-revN`, and its version is the stable version it leads up to.
     @property
     def version(self) -> Version:
-        return parse_version(self.tag)
+        return parse_version(PRERELEASE_SUFFIX.sub("", self.tag))
 
 
-def parse_releases(data: list[dict[str, Any]]) -> list[Release]:
+def parse_releases(data: list[dict[str, Any]], prereleases: bool = False) -> list[Release]:
     return [
         Release(release["tag_name"], tuple(Asset(asset["name"], asset["url"]) for asset in release["assets"]))
         for release in data
-        if not release["draft"] and not release["prerelease"] and STABLE_TAG.match(release["tag_name"])
+        if not release["draft"] and _is_wanted(release, prereleases)
     ]
 
 
@@ -79,7 +84,7 @@ def github_token() -> str | None:
     return result.stdout.strip() or None
 
 
-def fetch_releases(repository: str, token: str | None) -> list[Release]:
+def fetch_releases(repository: str, token: str | None, prereleases: bool = False) -> list[Release]:
     url = f"{API}/repos/{repository}/releases?per_page={PER_PAGE}"
 
     try:
@@ -88,7 +93,7 @@ def fetch_releases(repository: str, token: str | None) -> list[Release]:
     except urllib.error.HTTPError as error:
         raise ReleaseError(f"Couldn't read {repository}'s releases: HTTP {error.code}") from error
 
-    return parse_releases(data)
+    return parse_releases(data, prereleases)
 
 
 # GitHub redirects an asset download to a signed URL. The signed URL refuses a
@@ -130,3 +135,10 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         newurl: str,
     ) -> None:
         return None
+
+
+def _is_wanted(release: dict[str, Any], prereleases: bool) -> bool:
+    if release["prerelease"]:
+        return prereleases and bool(PRERELEASE_TAG.match(release["tag_name"]))
+
+    return bool(STABLE_TAG.match(release["tag_name"]))

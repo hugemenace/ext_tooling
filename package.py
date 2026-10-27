@@ -52,6 +52,7 @@ class Build:
     rev: int | None
     commit_hash: str
     date_time: tuple[int, int, int, int, int, int]
+    formal_release: bool = False
 
 
 def package(project: Project, platforms: list[Platform], build: Build, output: Path) -> Path:
@@ -68,7 +69,9 @@ def package(project: Project, platforms: list[Platform], build: Build, output: P
     manifest = contents[MANIFEST].decode("utf-8")
     init = contents[INIT].decode("utf-8")
     contents[MANIFEST] = packaged_manifest(manifest, build.version, platforms).encode("utf-8")
-    contents[INIT] = packaged_init(init, build.version, build.commit_hash, build.rev).encode("utf-8")
+    contents[INIT] = packaged_init(
+        init, build.version, build.commit_hash, build.rev, build.formal_release,
+    ).encode("utf-8")
     target = platforms[0] if len(platforms) == 1 else None
     path = output / zip_name(project.extension_id, build.version, build.rev, target)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -97,7 +100,7 @@ def validate(path: Path, blender: str) -> None:
         raise PackageError(f"Blender rejected {path.name}:\n{result.stdout}{result.stderr}")
 
 
-def current_build(project: Project, version: str | None, rev: int | None) -> Build:
+def current_build(project: Project, version: str | None, rev: int | None, formal_release: bool = False) -> Build:
     head = subprocess.run(["git", "rev-parse", "--verify", "--quiet", "HEAD"], cwd=project.root, capture_output=True)
 
     if head.returncode != 0:
@@ -108,7 +111,7 @@ def current_build(project: Project, version: str | None, rev: int | None) -> Bui
     date_time = (committed.year, committed.month, committed.day, committed.hour, committed.minute, committed.second)
     source_version = parse_version(version) if version else manifest_version(_read(project.root / MANIFEST))
 
-    return Build(source_version, rev, _git(project.root, "rev-parse", "HEAD").strip(), date_time)
+    return Build(source_version, rev, _git(project.root, "rev-parse", "HEAD").strip(), date_time, formal_release)
 
 
 def _binaries(project: Project, platforms: list[Platform]) -> dict[str, bytes]:
@@ -141,6 +144,11 @@ def _parse_arguments() -> argparse.Namespace:
     parser.add_argument("--platform", action="append", help="Only this platform. Repeat for several.")
     parser.add_argument("--version", help="A prerelease version to stamp into the zips. Needs --rev.")
     parser.add_argument("--rev", type=int, help="The prerelease number. Needs --version.")
+    parser.add_argument(
+        "--formal-release",
+        action="store_true",
+        help="Mark the zips as a formal release, which only CI builds for a stable release. Not for a prerelease.",
+    )
     parser.add_argument("--combined", action="store_true", help="Also write one all-platform zip for storefronts.")
     parser.add_argument("--no-validate", action="store_true", help="Skip Blender's validation of each zip.")
 
@@ -155,6 +163,11 @@ def main() -> int:
 
         return USAGE_ERROR
 
+    if arguments.formal_release and arguments.version is not None:
+        print("package: a prerelease can't be a formal release", file=sys.stderr)
+
+        return USAGE_ERROR
+
     blender = os.environ.get("BLENDER_MIN")
 
     if not arguments.no_validate and not blender:
@@ -165,7 +178,7 @@ def main() -> int:
 
     try:
         project = load_project()
-        build = current_build(project, arguments.version, arguments.rev)
+        build = current_build(project, arguments.version, arguments.rev, arguments.formal_release)
         every_platform = project_platforms(project)
         chosen = [platform_named(name) for name in arguments.platform] if arguments.platform else every_platform
         output = project.root / "dist"
