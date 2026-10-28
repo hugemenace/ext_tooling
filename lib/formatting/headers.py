@@ -1,9 +1,17 @@
-# ████████╗ ██████╗  ██████╗ ██╗     ██╗███╗   ██╗ ██████╗
-# ╚══██╔══╝██╔═══██╗██╔═══██╗██║     ██║████╗  ██║██╔════╝
-#    ██║   ██║   ██║██║   ██║██║     ██║██╔██╗ ██║██║  ███╗
-#    ██║   ██║   ██║██║   ██║██║     ██║██║╚██╗██║██║   ██║
-#    ██║   ╚██████╔╝╚██████╔╝███████╗██║██║ ╚████║╚██████╔╝
-#    ╚═╝    ╚═════╝  ╚═════╝ ╚══════╝╚═╝╚═╝  ╚═══╝ ╚═════╝
+#
+#     ▗ ▐▖  ▂▏  ▃▅ ▄▇▛▀▔
+#    ▕█▁█▏▟▘▓▌▗▓▀▁ █▙▅▏
+#    ▟█▜▓▕█▕█▘▓▘▝▒▏█▒▃▄▖ ▂           ▁  ▂▂▃▅▆▇▛
+#    ▟▌▟▌▕█▓▀ ▜▅▆▛ ▀▀▔▔ ▟▓▏  ▅▅   ▄▇█▓▀▐██▛▀▀▔
+#    ▔▏▓▘▕▃   ▁▂▂▄▄ ▃  ▗█▛  ▟█▓ ▕██▀▔  ▓█▂▃▖
+#   ▗▆▖  ▓█▏▗▇█▒▛▀▔▐█▙ ▟▓▏ ▟█▜█▂▟█▏    ██▀▀▔
+#   ███▏▟██▏▟█▒▂▂  ▓██▌█▛▗▆███▒▛▜█▄▂▂▃▃█▙▄▄▄▄▏
+#  ▗██▒▓███▏██▓▛▘ ▕█████▌▐█▀▔▐█▙ ▀▜▓▛▀▔▀▀▀▀▔▔
+#  ▟█▘██▛▓█▏█▙▂▂▃▃▕██░██▏▝▘  ▕██
+#  █▌ ▝▘ ██▏▜▛▛▀▀▔ ▔▔ ▐█▏
+#  ▝▏    ▜█▖
+#        ▝█▏
+#
 # Extension Tooling: Shared formatting, checks and release tooling for Huge Menace's Blender extensions
 # Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
 # ~~~
@@ -20,22 +28,36 @@ HOLDERS = "Tristan S. & Ian J. (Huge Menace)"
 COPYRIGHT = re.compile(r"Copyright \(C\) (?P<year>\d{4}) ")
 COMMENT_PREFIXES = {".py": "#", ".sh": "#", ".rs": "//", ".js": "//", ".slang": "//"}
 
+WORDMARK = (
+    "   ▗ ▐▖  ▂▏  ▃▅ ▄▇▛▀▔",
+    "  ▕█▁█▏▟▘▓▌▗▓▀▁ █▙▅▏",
+    "  ▟█▜▓▕█▕█▘▓▘▝▒▏█▒▃▄▖ ▂           ▁  ▂▂▃▅▆▇▛",
+    "  ▟▌▟▌▕█▓▀ ▜▅▆▛ ▀▀▔▔ ▟▓▏  ▅▅   ▄▇█▓▀▐██▛▀▀▔",
+    "  ▔▏▓▘▕▃   ▁▂▂▄▄ ▃  ▗█▛  ▟█▓ ▕██▀▔  ▓█▂▃▖",
+    " ▗▆▖  ▓█▏▗▇█▒▛▀▔▐█▙ ▟▓▏ ▟█▜█▂▟█▏    ██▀▀▔",
+    " ███▏▟██▏▟█▒▂▂  ▓██▌█▛▗▆███▒▛▜█▄▂▂▃▃█▙▄▄▄▄▏",
+    "▗██▒▓███▏██▓▛▘ ▕█████▌▐█▀▔▐█▙ ▀▜▓▛▀▔▀▀▀▀▔▔",
+    "▟█▘██▛▓█▏█▙▂▂▃▃▕██░██▏▝▘  ▕██",
+    "█▌ ▝▘ ██▏▜▛▛▀▀▔ ▔▔ ▐█▏",
+    "▝▏    ▜█▖",
+    "      ▝█▏",
+)
+
 # `rustfmt` allows at most one blank line in a row, so Rust files have one blank line after the banner instead of two.
 BLANK_LINES_AFTER = {".rs": 1}
 
 
 @dataclass(frozen=True)
 class Banner:
-    art: str
     name: str
     tagline: str
 
     def lines(self, prefix: str, year: int) -> list[str]:
-        art = [f"{prefix} {line}".rstrip() for line in self.art.strip("\n").splitlines()]
+        art = [f"{prefix}  {line}" for line in WORDMARK]
 
         identity = [f"{prefix} {self.name}: {self.tagline}", f"{prefix} Copyright (C) {year} {HOLDERS}"]
 
-        return [*art, *identity, f"{prefix} ~~~"]
+        return [prefix, *art, prefix, *identity, f"{prefix} ~~~"]
 
 
 def format_header(source: str, suffix: str, banner: Banner, current_year: int) -> StepResult:

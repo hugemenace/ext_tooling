@@ -1,9 +1,17 @@
-# ████████╗ ██████╗  ██████╗ ██╗     ██╗███╗   ██╗ ██████╗
-# ╚══██╔══╝██╔═══██╗██╔═══██╗██║     ██║████╗  ██║██╔════╝
-#    ██║   ██║   ██║██║   ██║██║     ██║██╔██╗ ██║██║  ███╗
-#    ██║   ██║   ██║██║   ██║██║     ██║██║╚██╗██║██║   ██║
-#    ██║   ╚██████╔╝╚██████╔╝███████╗██║██║ ╚████║╚██████╔╝
-#    ╚═╝    ╚═════╝  ╚═════╝ ╚══════╝╚═╝╚═╝  ╚═══╝ ╚═════╝
+#
+#     ▗ ▐▖  ▂▏  ▃▅ ▄▇▛▀▔
+#    ▕█▁█▏▟▘▓▌▗▓▀▁ █▙▅▏
+#    ▟█▜▓▕█▕█▘▓▘▝▒▏█▒▃▄▖ ▂           ▁  ▂▂▃▅▆▇▛
+#    ▟▌▟▌▕█▓▀ ▜▅▆▛ ▀▀▔▔ ▟▓▏  ▅▅   ▄▇█▓▀▐██▛▀▀▔
+#    ▔▏▓▘▕▃   ▁▂▂▄▄ ▃  ▗█▛  ▟█▓ ▕██▀▔  ▓█▂▃▖
+#   ▗▆▖  ▓█▏▗▇█▒▛▀▔▐█▙ ▟▓▏ ▟█▜█▂▟█▏    ██▀▀▔
+#   ███▏▟██▏▟█▒▂▂  ▓██▌█▛▗▆███▒▛▜█▄▂▂▃▃█▙▄▄▄▄▏
+#  ▗██▒▓███▏██▓▛▘ ▕█████▌▐█▀▔▐█▙ ▀▜▓▛▀▔▀▀▀▀▔▔
+#  ▟█▘██▛▓█▏█▙▂▂▃▃▕██░██▏▝▘  ▕██
+#  █▌ ▝▘ ██▏▜▛▛▀▀▔ ▔▔ ▐█▏
+#  ▝▏    ▜█▖
+#        ▝█▏
+#
 # Extension Tooling: Shared formatting, checks and release tooling for Huge Menace's Blender extensions
 # Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
 # ~~~
@@ -22,7 +30,7 @@ MANIFEST = 'id = "demo"\nname = "Demo"\ntagline = "A demo extension"\n'
 
 
 def make_project(root: Path, config: str = "year = 2026\n", manifest: str | None = MANIFEST) -> Path:
-    write_text(root / "ext.toml", config + 'banner = "DEMO"\n')
+    write_text(root / "ext.toml", config + "")
 
     if manifest is not None:
         write_text(root / "blender_manifest.toml", manifest)

@@ -1,9 +1,17 @@
-# ████████╗ ██████╗  ██████╗ ██╗     ██╗███╗   ██╗ ██████╗
-# ╚══██╔══╝██╔═══██╗██╔═══██╗██║     ██║████╗  ██║██╔════╝
-#    ██║   ██║   ██║██║   ██║██║     ██║██╔██╗ ██║██║  ███╗
-#    ██║   ██║   ██║██║   ██║██║     ██║██║╚██╗██║██║   ██║
-#    ██║   ╚██████╔╝╚██████╔╝███████╗██║██║ ╚████║╚██████╔╝
-#    ╚═╝    ╚═════╝  ╚═════╝ ╚══════╝╚═╝╚═╝  ╚═══╝ ╚═════╝
+#
+#     ▗ ▐▖  ▂▏  ▃▅ ▄▇▛▀▔
+#    ▕█▁█▏▟▘▓▌▗▓▀▁ █▙▅▏
+#    ▟█▜▓▕█▕█▘▓▘▝▒▏█▒▃▄▖ ▂           ▁  ▂▂▃▅▆▇▛
+#    ▟▌▟▌▕█▓▀ ▜▅▆▛ ▀▀▔▔ ▟▓▏  ▅▅   ▄▇█▓▀▐██▛▀▀▔
+#    ▔▏▓▘▕▃   ▁▂▂▄▄ ▃  ▗█▛  ▟█▓ ▕██▀▔  ▓█▂▃▖
+#   ▗▆▖  ▓█▏▗▇█▒▛▀▔▐█▙ ▟▓▏ ▟█▜█▂▟█▏    ██▀▀▔
+#   ███▏▟██▏▟█▒▂▂  ▓██▌█▛▗▆███▒▛▜█▄▂▂▃▃█▙▄▄▄▄▏
+#  ▗██▒▓███▏██▓▛▘ ▕█████▌▐█▀▔▐█▙ ▀▜▓▛▀▔▀▀▀▀▔▔
+#  ▟█▘██▛▓█▏█▙▂▂▃▃▕██░██▏▝▘  ▕██
+#  █▌ ▝▘ ██▏▜▛▛▀▀▔ ▔▔ ▐█▏
+#  ▝▏    ▜█▖
+#        ▝█▏
+#
 # Extension Tooling: Shared formatting, checks and release tooling for Huge Menace's Blender extensions
 # Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
 # ~~~
@@ -25,7 +33,7 @@ MANIFEST = (
     'maintainer = "Huge Menace"\ntype = "add-on"\nblender_version_min = "4.2.0"\n'
     'license = ["SPDX:GPL-3.0-or-later"]\n'
 )
-EXT = 'year = 2026\nbanner = "DEMO"\ninclude = ["__init__.py", "blender_manifest.toml", "modules/*.py"]\n'
+EXT = 'year = 2026\ninclude = ["__init__.py", "blender_manifest.toml", "modules/*.py"]\n'
 ADDON = """
 import bpy
 import blf
@@ -321,7 +329,7 @@ def test_the_archive_holds_this_machines_native_module(extension: Path, tmp_path
 
 
 def test_only_an_extension_can_be_archived(tmp_path: Path) -> None:
-    write_text(tmp_path / "ext.toml", 'name = "Demo"\ntagline = "A demo"\nyear = 2026\nbanner = "DEMO"\n')
+    write_text(tmp_path / "ext.toml", 'name = "Demo"\ntagline = "A demo"\nyear = 2026\n')
 
     with pytest.raises(BlenderSessionError, match="is not an extension"):
         build_archive(tmp_path, tmp_path)

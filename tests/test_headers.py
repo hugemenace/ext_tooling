@@ -1,29 +1,33 @@
-# ████████╗ ██████╗  ██████╗ ██╗     ██╗███╗   ██╗ ██████╗
-# ╚══██╔══╝██╔═══██╗██╔═══██╗██║     ██║████╗  ██║██╔════╝
-#    ██║   ██║   ██║██║   ██║██║     ██║██╔██╗ ██║██║  ███╗
-#    ██║   ██║   ██║██║   ██║██║     ██║██║╚██╗██║██║   ██║
-#    ██║   ╚██████╔╝╚██████╔╝███████╗██║██║ ╚████║╚██████╔╝
-#    ╚═╝    ╚═════╝  ╚═════╝ ╚══════╝╚═╝╚═╝  ╚═══╝ ╚═════╝
+#
+#     ▗ ▐▖  ▂▏  ▃▅ ▄▇▛▀▔
+#    ▕█▁█▏▟▘▓▌▗▓▀▁ █▙▅▏
+#    ▟█▜▓▕█▕█▘▓▘▝▒▏█▒▃▄▖ ▂           ▁  ▂▂▃▅▆▇▛
+#    ▟▌▟▌▕█▓▀ ▜▅▆▛ ▀▀▔▔ ▟▓▏  ▅▅   ▄▇█▓▀▐██▛▀▀▔
+#    ▔▏▓▘▕▃   ▁▂▂▄▄ ▃  ▗█▛  ▟█▓ ▕██▀▔  ▓█▂▃▖
+#   ▗▆▖  ▓█▏▗▇█▒▛▀▔▐█▙ ▟▓▏ ▟█▜█▂▟█▏    ██▀▀▔
+#   ███▏▟██▏▟█▒▂▂  ▓██▌█▛▗▆███▒▛▜█▄▂▂▃▃█▙▄▄▄▄▏
+#  ▗██▒▓███▏██▓▛▘ ▕█████▌▐█▀▔▐█▙ ▀▜▓▛▀▔▀▀▀▀▔▔
+#  ▟█▘██▛▓█▏█▙▂▂▃▃▕██░██▏▝▘  ▕██
+#  █▌ ▝▘ ██▏▜▛▛▀▀▔ ▔▔ ▐█▏
+#  ▝▏    ▜█▖
+#        ▝█▏
+#
 # Extension Tooling: Shared formatting, checks and release tooling for Huge Menace's Blender extensions
 # Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
 # ~~~
 
 
-from lib.formatting.headers import Banner, format_header
+from lib.formatting.headers import WORDMARK, Banner, format_header
 
 
-BANNER = Banner(art="ABC\n DEF\n", name="Demo", tagline="A demo extension")
-PYTHON_HEADER = (
-    "# ABC\n"
-    "#  DEF\n"
-    "# Demo: A demo extension\n"
-    "# Copyright (C) {year} Tristan S. & Ian J. (Huge Menace)\n"
-    "# ~~~\n"
-)
+BANNER = Banner(name="Demo", tagline="A demo extension")
 
 
-def header(year: int) -> str:
-    return PYTHON_HEADER.format(year=year)
+def header(year: int, prefix: str = "#") -> str:
+    art = "".join(f"{prefix}  {line}\n" for line in WORDMARK)
+    identity = f"{prefix} Demo: A demo extension\n{prefix} Copyright (C) {year} Tristan S. & Ian J. (Huge Menace)\n"
+
+    return f"{prefix}\n{art}{prefix}\n{identity}{prefix} ~~~\n"
 
 
 def test_missing_banner_is_added_with_this_year() -> None:
@@ -45,21 +49,19 @@ def test_empty_file_gets_only_the_banner() -> None:
 def test_rust_files_use_line_comments_and_one_blank_line() -> None:
     result = format_header("use pyo3::prelude::*;\n", ".rs", BANNER, 2027)
 
-    assert result.source.startswith("// ABC\n//  DEF\n")
-    assert result.source.endswith("// ~~~\n\nuse pyo3::prelude::*;\n")
+    assert result.source == header(2027, "//") + "\nuse pyo3::prelude::*;\n"
 
 
 def test_slang_files_use_line_comments_and_two_blank_lines() -> None:
     result = format_header("module gpu;\n", ".slang", BANNER, 2027)
 
-    assert result.source.startswith("// ABC\n//  DEF\n")
-    assert result.source.endswith("// ~~~\n\n\nmodule gpu;\n")
+    assert result.source == header(2027, "//") + "\n\nmodule gpu;\n"
 
 
 def test_shebang_stays_first() -> None:
     result = format_header("#!/bin/sh\necho hi\n", ".sh", BANNER, 2027)
 
-    assert result.source.startswith("#!/bin/sh\n# ABC\n")
+    assert result.source == "#!/bin/sh\n" + header(2027) + "\n\necho hi\n"
 
 
 def test_comment_without_a_banner_is_kept_below_it() -> None:

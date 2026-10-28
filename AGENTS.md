@@ -24,7 +24,7 @@ ext_tooling/
 ├── pyrightconfig.base.json       the type-checking base every repository extends
 ├── ruff.base.toml                the ruff base every repository extends
 ├── requirements-dev.txt          the dev dependencies for every repository, pinned with their wheels' hashes
-├── ext.toml                      name, tagline, year and banner (there is no manifest)
+├── ext.toml                      name, tagline and year (there is no manifest)
 └── tests/                        pytest, one file per command or formatting step
 ```
 

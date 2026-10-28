@@ -39,7 +39,6 @@ The repositories that use it are [ext_relay](https://github.com/hugemenace/ext_r
    | Key | Meaning |
    |---|---|
    | `year` | The year the project started, for the copyright lines |
-   | `banner` | The ASCII banner at the top of every source file |
    | `crates` | Folders holding a Rust crate to build as the native module |
    | `platforms` | The Blender platforms to build for, such as `linux-x64` and `windows-x64`. Leave it out for an extension with no native module |
    | `include` | Patterns for the tracked files that go in the extension zip. They must cover `blender_manifest.toml` and `__init__.py`. Files in any `tooling`, `tests` or `__pycache__` folder are always left out |

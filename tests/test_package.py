@@ -1,9 +1,17 @@
-# ████████╗ ██████╗  ██████╗ ██╗     ██╗███╗   ██╗ ██████╗
-# ╚══██╔══╝██╔═══██╗██╔═══██╗██║     ██║████╗  ██║██╔════╝
-#    ██║   ██║   ██║██║   ██║██║     ██║██╔██╗ ██║██║  ███╗
-#    ██║   ██║   ██║██║   ██║██║     ██║██║╚██╗██║██║   ██║
-#    ██║   ╚██████╔╝╚██████╔╝███████╗██║██║ ╚████║╚██████╔╝
-#    ╚═╝    ╚═════╝  ╚═════╝ ╚══════╝╚═╝╚═╝  ╚═══╝ ╚═════╝
+#
+#     ▗ ▐▖  ▂▏  ▃▅ ▄▇▛▀▔
+#    ▕█▁█▏▟▘▓▌▗▓▀▁ █▙▅▏
+#    ▟█▜▓▕█▕█▘▓▘▝▒▏█▒▃▄▖ ▂           ▁  ▂▂▃▅▆▇▛
+#    ▟▌▟▌▕█▓▀ ▜▅▆▛ ▀▀▔▔ ▟▓▏  ▅▅   ▄▇█▓▀▐██▛▀▀▔
+#    ▔▏▓▘▕▃   ▁▂▂▄▄ ▃  ▗█▛  ▟█▓ ▕██▀▔  ▓█▂▃▖
+#   ▗▆▖  ▓█▏▗▇█▒▛▀▔▐█▙ ▟▓▏ ▟█▜█▂▟█▏    ██▀▀▔
+#   ███▏▟██▏▟█▒▂▂  ▓██▌█▛▗▆███▒▛▜█▄▂▂▃▃█▙▄▄▄▄▏
+#  ▗██▒▓███▏██▓▛▘ ▕█████▌▐█▀▔▐█▙ ▀▜▓▛▀▔▀▀▀▀▔▔
+#  ▟█▘██▛▓█▏█▙▂▂▃▃▕██░██▏▝▘  ▕██
+#  █▌ ▝▘ ██▏▜▛▛▀▀▔ ▔▔ ▐█▏
+#  ▝▏    ▜█▖
+#        ▝█▏
+#
 # Extension Tooling: Shared formatting, checks and release tooling for Huge Menace's Blender extensions
 # Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
 # ~~~
@@ -39,7 +47,7 @@ def git(root: Path, *arguments: str) -> None:
 @pytest.fixture
 def extension(tmp_path: Path) -> Path:
     include = '["__init__.py", "blender_manifest.toml", "modules/**", "native/__init__.py", "CHANGELOG.md"]'
-    write_text(tmp_path / "ext.toml", f'year = 2026\nbanner = "DEMO"\ncrates = ["native"]\ninclude = {include}\n')
+    write_text(tmp_path / "ext.toml", f'year = 2026\ncrates = ["native"]\ninclude = {include}\n')
     write_text(tmp_path / "blender_manifest.toml", MANIFEST)
     write_text(tmp_path / "__init__.py", INIT)
     write_text(tmp_path / "CHANGELOG.md", "# Changelog\n")
@@ -134,7 +142,7 @@ def test_a_repository_with_no_commits_has_no_build(extension: Path) -> None:
 
 def test_submodule_crates_are_found_through_their_ext_toml(extension: Path) -> None:
     write_text(extension / ".gitmodules", '[submodule "predict_pro"]\n\tpath = predict_pro\n\turl = https://x\n')
-    config = 'name = "P"\ntagline = "P"\nyear = 2025\nbanner = "P"\ncrates = ["native"]\n'
+    config = 'name = "P"\ntagline = "P"\nyear = 2025\ncrates = ["native"]\n'
     write_text(extension / "predict_pro" / "ext.toml", config)
 
     assert native_crates(load_project(extension)) == [extension / "native", extension / "predict_pro" / "native"]
@@ -157,7 +165,7 @@ def test_the_build_matrix_gives_each_platform_its_runner(extension: Path) -> Non
 
 
 def test_a_project_without_crates_has_nothing_to_build(extension: Path) -> None:
-    write_text(extension / "ext.toml", 'year = 2026\nbanner = "DEMO"\nplatforms = ["linux-x64"]\n')
+    write_text(extension / "ext.toml", 'year = 2026\nplatforms = ["linux-x64"]\n')
 
     assert build_matrix(load_project(extension), None) == []
 
