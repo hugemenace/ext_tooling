@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.19.0 — 2026-10-28
+
+### Features
+
+- Head every source file with the Huge Menace wordmark instead of a per-repository banner
+
 ## 1.18.0 — 2026-10-27
 
 ### Features
