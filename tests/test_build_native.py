@@ -1,0 +1,69 @@
+#
+#     ▗ ▐▖  ▂▏  ▃▅ ▄▇▛▀▔
+#    ▕█▁█▏▟▘▓▌▗▓▀▁ █▙▅▏
+#    ▟█▜▓▕█▕█▘▓▘▝▒▏█▒▃▄▖ ▂           ▁  ▂▂▃▅▆▇▛
+#    ▟▌▟▌▕█▓▀ ▜▅▆▛ ▀▀▔▔ ▟▓▏  ▅▅   ▄▇█▓▀▐██▛▀▀▔
+#    ▔▏▓▘▕▃   ▁▂▂▄▄ ▃  ▗█▛  ▟█▓ ▕██▀▔  ▓█▂▃▖
+#   ▗▆▖  ▓█▏▗▇█▒▛▀▔▐█▙ ▟▓▏ ▟█▜█▂▟█▏    ██▀▀▔
+#   ███▏▟██▏▟█▒▂▂  ▓██▌█▛▗▆███▒▛▜█▄▂▂▃▃█▙▄▄▄▄▏
+#  ▗██▒▓███▏██▓▛▘ ▕█████▌▐█▀▔▐█▙ ▀▜▓▛▀▔▀▀▀▀▔▔
+#  ▟█▘██▛▓█▏█▙▂▂▃▃▕██░██▏▝▘  ▕██
+#  █▌ ▝▘ ██▏▜▛▛▀▀▔ ▔▔ ▐█▏
+#  ▝▏    ▜█▖
+#        ▝█▏
+#
+# Extension Tooling: Shared formatting, checks and release tooling for Huge Menace's Blender extensions
+# Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
+# ~~~
+
+
+import os
+import pytest
+import zipfile
+
+from pathlib import Path
+from build_native import BuildError, extract_binary
+
+
+def wheel(path: Path, members: dict[str, bytes]) -> Path:
+    with zipfile.ZipFile(path, "w") as archive:
+        for name, data in members.items():
+            archive.writestr(name, data)
+
+    return path
+
+
+# A running Blender maps the binary it loaded, so the build must give the destination a new file and leave
+# that one as it was. Writing into it would change the code a running Blender is about to call into.
+def test_a_rebuilt_binary_is_a_new_file_and_the_old_one_is_left_as_it_was(tmp_path: Path) -> None:
+    destination = tmp_path / "_native-linux-x64.so"
+    destination.write_bytes(b"old build")
+
+    with destination.open("rb") as loaded:
+        old_inode = os.fstat(loaded.fileno()).st_ino
+
+        extract_binary(wheel(tmp_path / "built.whl", {"pkg/_native.abi3.so": b"new build"}), destination)
+
+        assert loaded.read() == b"old build"
+
+    assert destination.read_bytes() == b"new build"
+    assert destination.stat().st_ino != old_inode
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["_native-linux-x64.so", "built.whl"]
+
+
+def test_a_first_build_writes_the_binary(tmp_path: Path) -> None:
+    destination = tmp_path / "_native-windows-x64.pyd"
+
+    extract_binary(wheel(tmp_path / "built.whl", {"_native.pyd": b"binary"}), destination)
+
+    assert destination.read_bytes() == b"binary"
+
+
+def test_a_wheel_without_exactly_one_native_module_is_refused(tmp_path: Path) -> None:
+    destination = tmp_path / "_native-linux-x64.so"
+    empty = wheel(tmp_path / "empty.whl", {"pkg/__init__.py": b""})
+
+    with pytest.raises(BuildError, match="exactly one _native module"):
+        extract_binary(empty, destination)
+
+    assert not destination.exists()

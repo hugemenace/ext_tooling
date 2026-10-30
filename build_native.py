@@ -17,6 +17,7 @@
 # ~~~
 
 
+import os
 import sys
 import json
 import shutil
@@ -55,6 +56,9 @@ def build_crate(crate: Path, target: Platform) -> Path:
         return extract_binary(built[0], crate / target.binary_name)
 
 
+# The binary is written beside the destination and renamed over it. A running Blender maps the binary it loaded
+# from its file, so writing into that file would change code under it, and it would crash at its next call into
+# code it had not run yet. A rename gives the destination a new file, and that Blender keeps the one it loaded.
 def extract_binary(wheel: Path, destination: Path) -> Path:
     with zipfile.ZipFile(wheel) as archive:
         member = binary_member(archive.namelist())
@@ -62,7 +66,11 @@ def extract_binary(wheel: Path, destination: Path) -> Path:
         if member is None:
             raise BuildError(f"Expected exactly one _native module in {wheel.name}")
 
-        destination.write_bytes(archive.read(member))
+        # `.new` before the extension, so a file a failed write leaves behind is ignored like the binary itself.
+        written = destination.with_suffix(f".new{destination.suffix}")
+        written.write_bytes(archive.read(member))
+
+    os.replace(written, destination)
 
     return destination
 
