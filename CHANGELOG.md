@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.19.1 — 2026-10-30
+
+### Bug Fixes
+
+- Keep Blender from crashing when an extension's native module is rebuilt
+
 ## 1.19.0 — 2026-10-28
 
 ### Features
