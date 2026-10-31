@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.20.0 — 2026-11-01
+
+### Features
+
+- Package, check and release theme extensions
+
 ## 1.19.2 — 2026-10-31
 
 ### Bug Fixes
