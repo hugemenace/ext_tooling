@@ -20,6 +20,7 @@
 import os
 import sys
 import tomllib
+import subprocess
 
 from pathlib import Path
 from typing import TypeVar
@@ -28,6 +29,9 @@ from dataclasses import dataclass
 
 CONFIG_NAME = "ext.toml"
 MANIFEST_NAME = "blender_manifest.toml"
+# Blender reads an extension's type from its manifest, and an extension without one is an add-on.
+ADDON = "add-on"
+THEME = "theme"
 TOOLING_DIRECTORY = Path(__file__).resolve().parent.parent
 
 T = TypeVar("T")
@@ -46,9 +50,11 @@ class Project:
     year: int
     crates: tuple[str, ...]
     extension_id: str | None = None
+    extension_type: str | None = None
     platforms: tuple[str, ...] = ()
     include: tuple[str, ...] = ()
     pre_build: str | None = None
+    generated: tuple[tuple[str, str], ...] = ()
     blender_tests: bool = False
     slangc: str | None = None
     override: tuple[str, ...] = ()
@@ -56,6 +62,14 @@ class Project:
     @property
     def is_tooling(self) -> bool:
         return self.root == self.tooling
+
+    @property
+    def is_addon(self) -> bool:
+        return self.extension_type == ADDON
+
+    @property
+    def is_theme(self) -> bool:
+        return self.extension_type == THEME
 
     @property
     def needs_blender(self) -> bool:
@@ -96,13 +110,26 @@ def load_project(start: Path | None = None) -> Project:
         year=_required(config, "year", int),
         crates=_string_tuple(config, "crates"),
         extension_id=_required(manifest, "id", str) if manifest is not None else None,
+        extension_type=_optional(manifest, "type", str, ADDON) if manifest is not None else None,
         platforms=_string_tuple(config, "platforms"),
         include=_string_tuple(config, "include"),
         pre_build=_optional(config, "pre_build", str, None),
+        generated=_generated(config),
         blender_tests=_optional(config, "blender_tests", bool, False),
         slangc=_optional(config, "slangc", str, None),
         override=_string_tuple(config, "override"),
     )
+
+
+def run_pre_build(project: Project) -> None:
+    if project.pre_build is None:
+        return
+
+    script = project.root / project.pre_build
+    print(f"$ python {project.pre_build}", flush=True)
+
+    if subprocess.run([sys.executable, str(script)], cwd=project.root).returncode != 0:
+        raise ProjectError(f"{project.pre_build} failed")
 
 
 def _read_toml(path: Path) -> dict[str, object]:
@@ -144,6 +171,19 @@ def _typed(table: dict[str, object], key: str, kind: type[T]) -> T:
         raise ProjectError(f"'{key}' must be a {kind.__name__}, not {type(value).__name__}")
 
     return value
+
+
+# Each key is a name in the extension zip, and its value is the file `pre_build` writes for it.
+def _generated(config: dict[str, object]) -> tuple[tuple[str, str], ...]:
+    table: dict[str, object] = _optional(config, "generated", dict, {})
+
+    if not all(isinstance(value, str) for value in table.values()):
+        raise ProjectError("'generated' must map each name in the zip to the path of a built file")
+
+    if table and "pre_build" not in config:
+        raise ProjectError("'generated' needs a 'pre_build' script to write its files")
+
+    return tuple((name, str(path)) for name, path in table.items())
 
 
 def _string_tuple(table: dict[str, object], key: str) -> tuple[str, ...]:

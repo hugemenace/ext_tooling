@@ -29,7 +29,7 @@ from pathlib import Path
 from lib.blender import MINIMUM
 from dataclasses import dataclass
 from lib.exit_codes import SUCCESS, FAILURE, USAGE_ERROR
-from lib.project import Project, ProjectError, load_project
+from lib.project import Project, ProjectError, load_project, run_pre_build
 from lib.versions import Version, VersionError, parse_version, manifest_version
 from lib.packaging import zip_name, is_included, packaged_init, packaged_manifest
 from lib.native import Platform, native_crates, platform_named, project_platforms
@@ -68,18 +68,22 @@ def package(project: Project, platforms: list[Platform], build: Build, output: P
         raise PackageError(f"Only an extension can be packaged, and {project.root.name} has no {MANIFEST}")
 
     files = [path for path in tracked_files(project.root) if is_included(path, project.include)]
+    required = [MANIFEST, INIT] if project.is_addon else [MANIFEST]
 
-    if MANIFEST not in files or INIT not in files:
-        raise PackageError(f"The include list in ext.toml must cover {MANIFEST} and {INIT}")
+    if any(name not in files for name in required):
+        raise PackageError(f"The include list in ext.toml must cover {' and '.join(required)}")
 
     contents: dict[str, bytes] = {path: (project.root / path).read_bytes() for path in files}
     contents.update(_binaries(project, platforms))
+    contents.update(_generated(project))
     manifest = contents[MANIFEST].decode("utf-8")
-    init = contents[INIT].decode("utf-8")
     contents[MANIFEST] = packaged_manifest(manifest, build.version, platforms).encode("utf-8")
-    contents[INIT] = packaged_init(
-        init, build.version, build.commit_hash, build.rev, build.formal_release,
-    ).encode("utf-8")
+
+    if project.is_addon:
+        init = contents[INIT].decode("utf-8")
+        contents[INIT] = packaged_init(
+            init, build.version, build.commit_hash, build.rev, build.formal_release,
+        ).encode("utf-8")
     target = platforms[0] if len(platforms) == 1 else None
     path = output / zip_name(project.extension_id, build.version, build.rev, target)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -137,6 +141,25 @@ def _binaries(project: Project, platforms: list[Platform]) -> dict[str, bytes]:
             binaries[binary.relative_to(project.root).as_posix()] = binary.read_bytes()
 
     return binaries
+
+
+# Generated files are not tracked, so `pre_build` writes them again before each package to avoid a stale copy.
+def _generated(project: Project) -> dict[str, bytes]:
+    if not project.generated:
+        return {}
+
+    run_pre_build(project)
+    generated: dict[str, bytes] = {}
+
+    for name, path in project.generated:
+        built = project.root / path
+
+        if not built.is_file():
+            raise PackageError(f"{project.pre_build} did not write {path}")
+
+        generated[name] = built.read_bytes()
+
+    return generated
 
 
 def _read(path: Path) -> str:

@@ -195,6 +195,8 @@ def _edits(project: Project, version: Version, new_section: str) -> list[Edit]:
 
     if manifest.is_file():
         edits.append(_edit(manifest, stamp_manifest(_read(manifest), version)))
+
+    if project.is_addon:
         init = project.root / "__init__.py"
         edits.append(_edit(init, stamp_metadata(_read(init), version)))
 

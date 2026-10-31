@@ -29,12 +29,12 @@ import subprocess
 from pathlib import Path
 from typing import Callable
 from sync import write_text
-from lib.smoke import smoke_test
 from lib.versions import Version
 from lib.exit_codes import SUCCESS
 from lib.project import load_project
 from lib.changelog import latest_version
 from check import check_versions, version_sources
+from lib.smoke import smoke_test, theme_smoke_test
 
 
 MANIFEST = 'schema_version = "1.0.0"\nid = "demo"\nversion = "1.2.0"\nname = "Demo"\ntagline = "A demo"\n'
@@ -192,6 +192,14 @@ def test_every_stamped_file_is_a_source(project: Path) -> None:
     assert check_versions(load_project(project)).status == "pass"
 
 
+def test_a_theme_has_no_metadata_to_check(tmp_path: Path) -> None:
+    write_text(tmp_path / "ext.toml", "year = 2026\n")
+    write_text(tmp_path / "blender_manifest.toml", MANIFEST + 'type = "theme"\n')
+    git(tmp_path, "init", "--quiet")
+
+    assert [name for name, _ in version_sources(load_project(tmp_path))] == ["blender_manifest.toml"]
+
+
 def test_a_lock_entry_for_another_crate_is_ignored(project: Path) -> None:
     write_text(project / "native" / "Cargo.lock", LOCK.replace('"1.0.0"', '"9.9.9"'))
 
@@ -238,6 +246,44 @@ def build_addon(directory: Path, source: str) -> Path:
 
 
 blender_only = pytest.mark.skipif(BLENDER is None, reason="BLENDER_MIN isn't set")
+
+
+def build_theme(directory: Path, members: dict[str, str]) -> Path:
+    archive = directory / "demo.zip"
+
+    with zipfile.ZipFile(archive, "w") as zipped:
+        zipped.writestr("blender_manifest.toml", SMOKE_MANIFEST.replace('type = "add-on"', 'type = "theme"'))
+
+        for name, text in members.items():
+            zipped.writestr(name, text)
+
+    return archive
+
+
+@blender_only
+def test_smoke_applies_a_theme(tmp_path: Path) -> None:
+    assert BLENDER is not None
+    theme = '<bpy><Theme><view_3d><ThemeView3D wire="#ff0000"/></view_3d></Theme><ThemeStyle/></bpy>'
+    result = theme_smoke_test(BLENDER, build_theme(tmp_path, {"demo.xml": theme}), "demo")
+
+    assert result.problems == ()
+
+
+@blender_only
+def test_smoke_reports_a_theme_blender_cannot_apply(tmp_path: Path) -> None:
+    assert BLENDER is not None
+    result = theme_smoke_test(BLENDER, build_theme(tmp_path, {"demo.xml": "<bpy><Theme/></bpy>"}), "demo")
+
+    assert len(result.problems) == 1
+    assert result.problems[0].startswith("Blender could not apply demo.xml:")
+
+
+@blender_only
+def test_smoke_reports_a_theme_without_an_xml_file(tmp_path: Path) -> None:
+    assert BLENDER is not None
+    result = theme_smoke_test(BLENDER, build_theme(tmp_path, {"themes/demo.xml": "<bpy/>"}), "demo")
+
+    assert result.problems == ("demo has no theme XML at the top of its zip",)
 
 
 @blender_only

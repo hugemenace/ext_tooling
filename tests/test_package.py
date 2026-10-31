@@ -193,3 +193,48 @@ def test_load_binary_ignores_other_platforms_binaries(tmp_path: Path) -> None:
 
     with pytest.raises(ImportError, match="build it with build_native.py"):
         load_binary(tmp_path)
+
+
+THEME_MANIFEST = 'id = "ink"\nversion = "1.0.0"\nname = "Ink"\ntagline = "A theme"\ntype = "theme"\n'
+
+
+@pytest.fixture
+def theme(tmp_path: Path) -> Path:
+    config = (
+        'year = 2026\ninclude = ["blender_manifest.toml", "LICENSE"]\npre_build = "build.py"\n\n'
+        '[generated]\n"ink.xml" = "dist/ink.xml"\n'
+    )
+    write_text(tmp_path / "ext.toml", config)
+    write_text(tmp_path / "blender_manifest.toml", THEME_MANIFEST)
+    write_text(tmp_path / "LICENSE", "GPL\n")
+    write_text(
+        tmp_path / "build.py",
+        'import os\nos.makedirs("dist", exist_ok=True)\nopen("dist/ink.xml", "w").write("<bpy/>")\n',
+    )
+    git(tmp_path, "init", "--quiet")
+    git(tmp_path, "add", "--all")
+
+    return tmp_path
+
+
+def test_a_theme_is_packaged_with_its_generated_files_and_no_init(theme: Path) -> None:
+    path = package(load_project(theme), [], BUILD, theme / "dist")
+
+    with zipfile.ZipFile(path) as archive:
+        assert sorted(archive.namelist()) == ["LICENSE", "blender_manifest.toml", "ink.xml"]
+        assert archive.read("ink.xml") == b"<bpy/>"
+        assert 'version = "1.2.0"' in archive.read("blender_manifest.toml").decode()
+
+
+def test_a_generated_file_the_pre_build_does_not_write_is_an_error(theme: Path) -> None:
+    write_text(theme / "build.py", "\n")
+
+    with pytest.raises(PackageError, match="build.py did not write dist/ink.xml"):
+        package(load_project(theme), [], BUILD, theme / "dist")
+
+
+def test_generated_files_need_a_pre_build(theme: Path) -> None:
+    write_text(theme / "ext.toml", 'year = 2026\n\n[generated]\n"ink.xml" = "dist/ink.xml"\n')
+
+    with pytest.raises(ProjectError, match="'generated' needs a 'pre_build' script"):
+        load_project(theme)

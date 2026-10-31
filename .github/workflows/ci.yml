@@ -45,6 +45,7 @@ jobs:
       publish: ${{ steps.plan.outputs.publish }}
       matrix: ${{ steps.plan.outputs.matrix }}
       extension: ${{ steps.plan.outputs.extension }}
+      addon: ${{ steps.plan.outputs.addon }}
       blender: ${{ steps.plan.outputs.blender }}
       slangc: ${{ steps.plan.outputs.slangc }}
     steps:
@@ -83,6 +84,14 @@ jobs:
         run: |
           tooling=$([ -f tooling/check.py ] && echo tooling || echo .)
           extension=$([ -f blender_manifest.toml ] && echo true || echo false)
+
+          # An extension is an add-on or a theme, and Blender treats an extension without a `type` as an add-on.
+          if [ "$extension" = true ] && ! grep --quiet '^type *= *"theme"' blender_manifest.toml; then
+            addon=true
+          else
+            addon=false
+          fi
+
           blender=$(python "$tooling/install_blender.py" --needed)
 
           # A repository whose tooling predates `install_slangc.py` cannot pin slangc.
@@ -113,6 +122,7 @@ jobs:
             echo "publish=$publish"
             echo "matrix=$matrix"
             echo "extension=$extension"
+            echo "addon=$addon"
             echo "blender=$blender"
             echo "slangc=$slangc"
           } >> "$GITHUB_OUTPUT"
@@ -221,10 +231,10 @@ jobs:
             python "$TOOLING/package.py"
           fi
 
-      # The usage stats service only counts the operators and menus a published version registers,
-      # so the release carries their names. A repository whose tooling predates the list has none.
+      # The usage stats service only counts the operators and menus a published version registers, so the release
+      # carries their names. A theme registers nothing, and a repository whose tooling predates the list has none.
       - name: List the names the usage stats count
-        if: env.PUBLISH != '' && needs.plan.outputs.extension == 'true'
+        if: env.PUBLISH != '' && needs.plan.outputs.addon == 'true'
         run: |
           if [ "$PUBLISH" = release ] && [ -f "$TOOLING/allowlist.py" ]; then
             python "$TOOLING/allowlist.py"
@@ -274,9 +284,10 @@ jobs:
             --raw-field "client_payload[repository]=$GITHUB_REPOSITORY" \
             --raw-field "client_payload[tag]=$GITHUB_REF_NAME"
 
-      # A prerelease only changes the staging service's allowlist, and a release changes both services' allowlists.
+      # A prerelease only changes the staging service's allowlist, and a
+      # release changes both services' allowlists. A theme has no allowlist.
       - name: Redeploy the usage stats service
-        if: steps.dispatch-token.outcome == 'success'
+        if: steps.dispatch-token.outcome == 'success' && needs.plan.outputs.addon == 'true'
         env:
           GH_TOKEN: ${{ steps.dispatch-token.outputs.token }}
         run: |

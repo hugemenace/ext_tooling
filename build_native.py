@@ -28,7 +28,7 @@ import subprocess
 
 from pathlib import Path
 from lib.exit_codes import SUCCESS, FAILURE
-from lib.project import Project, ProjectError, load_project
+from lib.project import Project, ProjectError, load_project, run_pre_build
 from lib.native import Platform, binary_member, host_platform, native_crates, platform_named, project_platforms
 
 
@@ -73,17 +73,6 @@ def extract_binary(wheel: Path, destination: Path) -> Path:
     os.replace(written, destination)
 
     return destination
-
-
-def run_pre_build(project: Project) -> None:
-    if project.pre_build is None:
-        return
-
-    script = project.root / project.pre_build
-    print(f"$ python {project.pre_build}", flush=True)
-
-    if subprocess.run([sys.executable, str(script)], cwd=project.root).returncode != 0:
-        raise BuildError(f"{project.pre_build} failed")
 
 
 def build_matrix(project: Project, only: str | None) -> list[dict[str, str]]:

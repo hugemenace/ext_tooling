@@ -22,7 +22,9 @@ import pytest
 import zipfile
 
 from pathlib import Path
+from sync import write_text
 from build_native import BuildError, extract_binary
+from lib.project import ProjectError, load_project, run_pre_build
 
 
 def wheel(path: Path, members: dict[str, bytes]) -> Path:
@@ -67,3 +69,22 @@ def test_a_wheel_without_exactly_one_native_module_is_refused(tmp_path: Path) ->
         extract_binary(empty, destination)
 
     assert not destination.exists()
+
+
+def test_the_pre_build_script_runs_from_the_project_root(tmp_path: Path) -> None:
+    write_text(
+        tmp_path / "ext.toml", 'name = "Demo"\ntagline = "A demo"\nyear = 2026\npre_build = "scripts/build.py"\n',
+    )
+    write_text(tmp_path / "scripts" / "build.py", 'open("built.txt", "w").write("built")\n')
+
+    run_pre_build(load_project(tmp_path))
+
+    assert (tmp_path / "built.txt").read_text() == "built"
+
+
+def test_a_failing_pre_build_script_is_an_error(tmp_path: Path) -> None:
+    write_text(tmp_path / "ext.toml", 'name = "Demo"\ntagline = "A demo"\nyear = 2026\npre_build = "build.py"\n')
+    write_text(tmp_path / "build.py", "raise SystemExit(1)\n")
+
+    with pytest.raises(ProjectError, match="build.py failed"):
+        run_pre_build(load_project(tmp_path))

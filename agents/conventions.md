@@ -24,7 +24,7 @@ A repository named `ext_<name>` is checked out or mounted as a folder named `<na
 <add-on>/
 ├── __init__.py               METADATA and the common.registration bootstrap
 ├── blender_manifest.toml
-├── ext.toml                  tooling config: year, crates, platforms, include, pre_build, slangc, override
+├── ext.toml                  tooling config: year, crates, platforms, include, pre_build, generated, slangc, override
 ├── README.md                 written from tooling/templates/README.md.template
 ├── AGENTS.md
 ├── CLAUDE.md                 imports AGENTS.md
@@ -91,6 +91,7 @@ Run these from the repository root. In `ext_tooling` itself the scripts are at t
 
 - **Registration.** It enables and disables the add-on twice. Each disable must leave nothing behind: no registered class, handler, add-on keymap item, or property on a Blender type.
 - **Preferences.** It changes every preference not marked `SKIP_SAVE`, then restarts Blender with no stored preferences. Every value must come back from the add-on's own preference file.
+- **Themes.** A theme has no registration or preferences. Instead, its theme file is applied the way Blender's extension system applies an installed theme, and must become the current theme.
 
 Run `format.py` and basedpyright over any file you touch before handing work back.
 
@@ -406,8 +407,8 @@ If a user would notice the change, it isn't `chore`.
 **CI:**
 
 - Every push to `main` and every pull request runs `check.py` on Linux, building only the Linux native module.
-- Pushing a `vX.Y.Z` tag builds every platform in `ext.toml`, runs the checks, packages and validates the zips, and publishes the GitHub release with that version's changelog section as its notes. A stable extension release is packaged with `--formal-release`, which marks it in `METADATA` so its usage stats go to the production service. Every other build sends them to staging. The release also carries `allowlist.json`, then triggers the extension repository's rebuild and the usage stats service's deploy.
-- A prerelease is started by hand: run the CI workflow with a version and a rev number. It publishes `vX.Y.Z-revN` as a GitHub prerelease, never to the extension repository. An extension's prerelease also carries `allowlist.json`, and triggers the usage stats service's staging deploy.
+- Pushing a `vX.Y.Z` tag builds every platform in `ext.toml`, runs the checks, packages and validates the zips, and publishes the GitHub release with that version's changelog section as its notes. A stable extension release is packaged with `--formal-release`, which marks it in `METADATA` so its usage stats go to the production service. Every other build sends them to staging. The release also carries `allowlist.json`, then triggers the extension repository's rebuild and the usage stats service's deploy. A theme has no `METADATA` and registers nothing, so its release only triggers the extension repository's rebuild.
+- A prerelease is started by hand: run the CI workflow with a version and a rev number. It publishes `vX.Y.Z-revN` as a GitHub prerelease, never to the extension repository. An add-on's prerelease also carries `allowlist.json`, and triggers the usage stats service's staging deploy.
 - Every action a workflow uses is pinned to a full commit SHA, with its version in a comment, because a tag can be moved to other code. Pin a release that is at least 7 days old.
 
 

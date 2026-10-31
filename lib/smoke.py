@@ -26,6 +26,7 @@ from .blender_profile import Profile, ProfileError, installed, module_name, run_
 
 
 SCRIPT = Path(__file__).with_name("smoke_blender.py")
+THEME_SCRIPT = Path(__file__).with_name("smoke_theme_blender.py")
 
 
 class SmokeError(Exception):
@@ -77,3 +78,20 @@ def _run_sessions(blender: str, profile: Profile, module: str) -> SmokeResult:
 
 def _list(value: object) -> list[object]:
     return list(value) if isinstance(value, list) else []
+
+
+def theme_smoke_test(blender: str, archive: Path, extension_id: str) -> SmokeResult:
+    try:
+        with installed(blender, archive) as profile:
+            result_path = profile.folder / "smoke.json"
+            arguments = ["--background", "--factory-startup", "--python-exit-code", "1", "--python", str(THEME_SCRIPT)]
+            output = run_blender(blender, [*arguments, "--", extension_id, str(result_path)], profile)
+
+            if not result_path.is_file():
+                raise SmokeError(f"The smoke test didn't finish in {blender}:\n{output}")
+
+            result = json.loads(result_path.read_text(encoding="utf-8"))
+    except ProfileError as error:
+        raise SmokeError(str(error)) from error
+
+    return SmokeResult(str(result["blender"]), 0, tuple(str(problem) for problem in _list(result["problems"])))

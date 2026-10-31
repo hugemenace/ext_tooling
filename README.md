@@ -8,7 +8,7 @@ Every Huge Menace extension repository mounts this one as its `tooling/` submodu
 
 - **Formatting:** `format.py` applies the shared code style: import order, blank lines, banner headers, wrapping long lines at their brackets, comment wrapping, line length and quotes. It formats Rust with rustfmt, and wraps the comments in Rust, Slang, TOML, YAML, TypeScript, JavaScript and JSONC the same way as in Python.
 - **Checks:** `check.py` runs ruff, basedpyright in strict mode, pytest, Rust's fmt, clippy and tests, a version check, and a smoke test in both the minimum and the latest Blender.
-- **Smoke test:** each zip is installed into a throwaway Blender profile and enabled and disabled twice, and preferences must survive a restart.
+- **Smoke test:** each zip is installed into a throwaway Blender profile. An add-on is enabled and disabled twice, and its preferences must survive a restart. A theme is applied, and must become the current theme.
 - **Native modules:** `build_native.py` builds Rust crates with maturin for each of Blender's platforms.
 - **Packaging:** `package.py` builds one zip per platform and validates each with Blender.
 - **Releases:** `release.py` works out the version from conventional commits, writes the user-facing changelog, stamps every version number, then commits and tags.
@@ -41,8 +41,9 @@ The repositories that use it are [ext_relay](https://github.com/hugemenace/ext_r
    | `year` | The year the project started, for the copyright lines |
    | `crates` | Folders holding a Rust crate to build as the native module |
    | `platforms` | The Blender platforms to build for, such as `linux-x64` and `windows-x64`. Leave it out for an extension with no native module |
-   | `include` | Patterns for the tracked files that go in the extension zip. They must cover `blender_manifest.toml` and `__init__.py`. Files in any `tooling`, `tests` or `__pycache__` folder are always left out |
-   | `pre_build` | A Python script to run before each native build |
+   | `include` | Patterns for the tracked files that go in the extension zip. They must cover `blender_manifest.toml`, and `__init__.py` in an add-on. Files in any `tooling`, `tests` or `__pycache__` folder are always left out |
+   | `pre_build` | A Python script to run before each native build, and before each package if `generated` is set |
+   | `generated` | A table of the untracked files `pre_build` writes that go in the extension zip. Each key is the file's name in the zip, and its value is the path `pre_build` writes, such as `"inky.xml" = "dist/inky.xml"` |
    | `blender_tests` | `true` when the tests run Blender, so CI installs it. Extensions and this repository always get it |
    | `slangc` | The Slang compiler version the tests compile shaders with, such as `"2026.18.2"`, so CI installs it |
    | `override` | Paths of files `sync.py` writes that this repository keeps its own version of, such as `".github/ISSUE_TEMPLATE/bug_report.yml"`. `sync.py` writes them only if they are missing |

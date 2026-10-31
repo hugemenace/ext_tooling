@@ -168,6 +168,25 @@ def test_release_stamps_commits_and_tags(repository: Path) -> None:
     assert git(repository, "status", "--porcelain") == ""
 
 
+def test_a_theme_release_stamps_its_manifest(tmp_path: Path) -> None:
+    write_text(tmp_path / "ext.toml", "year = 2026\n")
+    write_text(tmp_path / "blender_manifest.toml", MANIFEST + 'type = "theme"\n')
+    git(tmp_path, "init", "--quiet", "--initial-branch", "main")
+    git(tmp_path, "config", "user.email", "test@example.com")
+    git(tmp_path, "config", "user.name", "Test")
+    git(tmp_path, "add", "--all")
+    commit(tmp_path, "feat: add the theme")
+    project = load_project(tmp_path)
+    plan = plan_release(project, None, TODAY)
+
+    apply(plan)
+    commit_and_tag(project, plan, push=False)
+
+    assert 'version = "0.2.0"' in (tmp_path / "blender_manifest.toml").read_text()
+    assert not (tmp_path / "__init__.py").exists()
+    assert git(tmp_path, "status", "--porcelain") == ""
+
+
 def test_a_tooling_release_moves_the_major_tag(repository: Path) -> None:
     git(repository, "tag", "v0")
     commit(repository, "feat: add the remesh stack")

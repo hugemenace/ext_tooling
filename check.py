@@ -31,12 +31,12 @@ from lib.blender import MINIMUM
 from dataclasses import dataclass
 from lib.changelog import latest_version
 from lib.commits import latest_stable_tag
-from lib.smoke import SmokeError, smoke_test
 from concurrent.futures import ThreadPoolExecutor
 from lib.native import host_platform, project_platforms
 from lib.exit_codes import SUCCESS, FAILURE, USAGE_ERROR
 from package import PackageError, package, current_build
 from lib.project import Project, ProjectError, load_project
+from lib.smoke import SmokeError, smoke_test, theme_smoke_test
 from lib.versions import (
     Version, VersionError, cargo_version, parse_version, manifest_version, metadata_version, cargo_lock_version,
     cargo_package_name,
@@ -132,6 +132,8 @@ def version_sources(project: Project) -> list[tuple[str, Version]]:
 
     if manifest.is_file():
         sources.append(("blender_manifest.toml", manifest_version(_read(manifest))))
+
+    if project.is_addon:
         sources.append(("METADATA in __init__.py", metadata_version(_read(project.root / "__init__.py"))))
 
     for crate in project.crates:
@@ -182,7 +184,8 @@ def check_smoke(project: Project) -> Outcome:
 
             with ThreadPoolExecutor() as executor:
                 paths = [path for _, path in blenders]
-                results = list(executor.map(smoke_test, paths, [archive] * len(paths), [extension_id] * len(paths)))
+                test = theme_smoke_test if project.is_theme else smoke_test
+                results = list(executor.map(test, paths, [archive] * len(paths), [extension_id] * len(paths)))
     except (ProjectError, PackageError, VersionError, SmokeError) as error:
         return Outcome("fail", str(error))
 
@@ -192,6 +195,9 @@ def check_smoke(project: Project) -> Outcome:
         return Outcome("fail", "\n".join(problems))
 
     versions = " and ".join(result.blender for result in results)
+
+    if project.is_theme:
+        return Outcome("pass", f"Blender {versions}, the theme applied")
 
     return Outcome("pass", f"Blender {versions}, {results[0].preferences} preferences round-tripped")
 
