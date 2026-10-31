@@ -3,7 +3,7 @@ The README template for every Huge Menace extension repository. sync.py doesn't 
 
 - Keep the sections below, in this order, with these headings.
 - Replace {name}, {tagline}, {id}, {slug} and {repository}: the manifest's name, tagline and ID, the extension's page on extensions.hugemenace.co, such as select-pro, and the repository's name, such as ext_select_pro.
-- Sections marked "Add-ons only" are left out of the shared repositories (ext_tooling, ext_common). Those say instead which repositories use them, and how, under "Using It".
+- Sections marked "Add-ons only" are left out of the shared repositories (ext_tooling, ext_common) and of themes. Sections marked "Extensions only" are left out of the shared repositories, but a theme keeps them. The shared repositories say instead which repositories use them, and how, under "Using It".
 - Replace every comment like this one, and delete this one.
 - Write for users first. Links point to public pages only.
 -->
@@ -25,7 +25,7 @@ The README template for every Huge Menace extension repository. sync.py doesn't 
 
 ## Installation
 
-<!-- Add-ons only. -->
+<!-- Extensions only. A theme's zip has no platform in its name: `{id}-<version>.zip`. -->
 
 ### From the Huge Menace Extension Repository
 
@@ -53,11 +53,14 @@ Blender doesn't update an extension installed from disk. Install the next releas
 
 ### Your Settings
 
+<!-- Add-ons only. -->
+
 {name} saves its preferences to `{id}_preferences.json` in Blender's config folder, and restores them when it is installed again. Settings carry over when you reinstall, update, or move between the two install methods.
 
 ## Using It
 
 <!-- Add-ons: where to find it in Blender (menus, panels, shortcuts), then the main workflows, briefly. Keep the line below.
+     Themes: that installing it applies it, and how to switch to it, or back to Blender's own theme, in Preferences › Themes.
      Shared repositories: which repositories use it, where it is mounted (common/, tooling/), and how to add it to a new one. -->
 
 <!-- Add-ons only: -->
@@ -83,6 +86,7 @@ python tooling/check.py
 - `check.py` runs every check a release needs. The smoke test needs `BLENDER_MIN` and `BLENDER_LATEST` set to Blender 4.5.0 and the latest release. Leave it out with `--skip smoke`.
 
 <!-- Add-ons with a native module: building it needs rustup, which installs the Rust release that `rust-toolchain.toml` pins, and `python tooling/build_native.py` builds it for this machine. -->
+<!-- Themes: the files the theme is built from, how to build it, and how to load the built file in Blender. -->
 <!-- Add-ons only: -->
 To try your changes in Blender, link the repository into Blender's `extensions/user_default/` folder as `{id}`, then enable it in **Preferences › Add-ons**.
 
