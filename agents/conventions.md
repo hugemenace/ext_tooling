@@ -101,7 +101,7 @@ Run `format.py` and basedpyright over any file you touch before handing work bac
 
 **Shared configs.** `sync.py` copies these from `tooling` and `--check` fails on any drift, so change them in `ext_tooling`, never in place:
 
-- `.editorconfig`, `.gitattributes`, `.gitignore` and `.vscode/settings.json`;
+- `.editorconfig`, `.gitattributes`, `.gitignore` and `.vscode/settings.json`, which also links rust-analyzer to each crate in `ext.toml`, since it doesn't look for one as deep as `modules/native`;
 - `LICENSE` (filled in from the project's name and tagline), `gpl-3.0.txt` and `.github/` (funding, issue and PR templates);
 - `.github/workflows/ci.yml`, which calls the shared workflow in `ext_tooling`;
 - for each crate in `ext.toml`: `rustfmt.toml`, `clippy.toml` and the `[profile.release]` table of `Cargo.toml`;

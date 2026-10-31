@@ -19,6 +19,7 @@
 
 import re
 import sys
+import json
 import argparse
 
 from pathlib import Path
@@ -35,6 +36,7 @@ RUST_FILES = ("rustfmt.toml", "clippy.toml")
 RUST_TOOLCHAIN = "rust-toolchain.toml"
 SEEDED_FILES = ("pyrightconfig.json", "ruff.toml")
 WORKFLOW = Path(".github") / "workflows" / "ci.yml"
+VSCODE_SETTINGS = Path(".vscode") / "settings.json"
 RELEASE_PROFILE = re.compile(r"^\[profile\.release\]\n(?:[^\[\n].*\n?|\n)*", re.MULTILINE)
 
 
@@ -46,7 +48,14 @@ class Target:
 
 
 def targets(project: Project) -> list[Target]:
-    synced = [*_copied(project), _license(project), *_rust(project), *_workflow(project), *_seeded(project)]
+    synced = [
+        *_copied(project),
+        _vscode_settings(project),
+        _license(project),
+        *_rust(project),
+        *_workflow(project),
+        *_seeded(project),
+    ]
 
     return _overridden(project, synced)
 
@@ -95,8 +104,21 @@ def _copied(project: Project) -> list[Target]:
     return [
         Target(project.root / source.relative_to(CONFIGS_DIRECTORY), read_text(source))
         for source in sources
-        if RUST_DIRECTORY not in source.parents
+        if RUST_DIRECTORY not in source.parents and source != CONFIGS_DIRECTORY / VSCODE_SETTINGS
     ]
+
+
+# rust-analyzer only looks for a Cargo.toml at the root and one folder below it, which
+# misses crates such as `modules/native`, so each crate in ext.toml is linked to it by path.
+def _vscode_settings(project: Project) -> Target:
+    settings = json.loads(read_text(CONFIGS_DIRECTORY / VSCODE_SETTINGS))
+
+    if project.crates:
+        settings["rust-analyzer.linkedProjects"] = [f"{crate}/Cargo.toml" for crate in project.crates]
+
+    entries = ",\n".join(f"    {json.dumps(key)}: {json.dumps(value)}" for key, value in settings.items())
+
+    return Target(project.root / VSCODE_SETTINGS, "{\n" + entries + "\n}\n")
 
 
 def _license(project: Project) -> Target:

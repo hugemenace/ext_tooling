@@ -21,7 +21,9 @@ import pytest
 
 from pathlib import Path
 from lib.project import TOOLING_DIRECTORY, ProjectError, load_project
-from sync import WORKFLOW, RUST_TOOLCHAIN, Target, render, targets, is_stale, write_text, with_release_profile
+from sync import (
+    WORKFLOW, RUST_TOOLCHAIN, VSCODE_SETTINGS, Target, render, targets, is_stale, write_text, with_release_profile,
+)
 
 
 PROFILE = '[profile.release]\nlto = true\nstrip = "symbols"\n'
@@ -138,6 +140,21 @@ def test_the_rust_toolchain_is_pinned_at_the_root_only_with_crates(tmp_path: Pat
 
     assert toolchains(without_crates) == []
     assert toolchains(with_crates) == [with_crates / RUST_TOOLCHAIN]
+
+
+def test_rust_analyzer_is_linked_to_each_crate_only_with_crates(tmp_path: Path) -> None:
+    without_crates = make_project(tmp_path / "plain")
+    with_crates = make_project(tmp_path / "native", config='year = 2026\ncrates = ["modules/native", "other"]\n')
+    write_text(with_crates / "modules" / "native" / "Cargo.toml", '[package]\nname = "native"\n')
+    write_text(with_crates / "other" / "Cargo.toml", '[package]\nname = "other"\n')
+
+    def settings(root: Path) -> str:
+        return next(target.content for target in targets(load_project(root)) if target.path == root / VSCODE_SETTINGS)
+
+    linked = '"rust-analyzer.linkedProjects": ["modules/native/Cargo.toml", "other/Cargo.toml"]\n}\n'
+
+    assert settings(without_crates) == (TOOLING_DIRECTORY / "configs" / VSCODE_SETTINGS).read_text(encoding="utf-8")
+    assert settings(with_crates).endswith(linked)
 
 
 def test_license_is_rendered_from_the_project(tmp_path: Path) -> None:
