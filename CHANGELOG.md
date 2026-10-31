@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.19.2 — 2026-10-31
+
+### Bug Fixes
+
+- Link rust-analyzer to each crate in the VS Code settings
+
 ## 1.19.1 — 2026-10-30
 
 ### Bug Fixes
