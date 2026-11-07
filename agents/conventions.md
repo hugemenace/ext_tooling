@@ -24,7 +24,7 @@ A repository named `ext_<name>` is checked out or mounted as a folder named `<na
 <add-on>/
 ├── __init__.py               METADATA and the common.registration bootstrap
 ├── blender_manifest.toml
-├── ext.toml                  tooling config: year, crates, platforms, include, pre_build, generated, slangc, override
+├── ext.toml                  tooling config: year, crates, platforms, include, pre_build, generated, slangc, override, proprietary
 ├── README.md                 written from tooling/templates/README.md.template
 ├── AGENTS.md
 ├── CLAUDE.md                 imports AGENTS.md
@@ -103,7 +103,7 @@ Run `format.py` and basedpyright over any file you touch before handing work bac
 **Shared configs.** `sync.py` copies these from `tooling` and `--check` fails on any drift, so change them in `ext_tooling`, never in place:
 
 - `.editorconfig`, `.gitattributes`, `.gitignore` and `.vscode/settings.json`, which also links rust-analyzer to each crate in `ext.toml`, since it doesn't look for one as deep as `modules/native`;
-- `LICENSE` (filled in from the project's name and tagline), `gpl-3.0.txt` and `.github/` (funding, issue and PR templates);
+- `LICENSE` (filled in from the project's name and tagline), `gpl-3.0.txt` and `.github/` (funding, issue and PR templates). A closed-source repository sets `proprietary = true` in `ext.toml`, which swaps `LICENSE` for an all-rights-reserved one and leaves out `gpl-3.0.txt`;
 - `.github/workflows/ci.yml`, which calls the shared workflow in `ext_tooling`;
 - for each crate in `ext.toml`: `rustfmt.toml`, `clippy.toml` and the `[profile.release]` table of `Cargo.toml`;
 - if `ext.toml` lists a crate, `rust-toolchain.toml` at the root, which pins the Rust release that every machine and CI use.

@@ -58,6 +58,7 @@ class Project:
     blender_tests: bool = False
     slangc: str | None = None
     override: tuple[str, ...] = ()
+    proprietary: bool = False
 
     @property
     def is_tooling(self) -> bool:
@@ -118,6 +119,7 @@ def load_project(start: Path | None = None) -> Project:
         blender_tests=_optional(config, "blender_tests", bool, False),
         slangc=_optional(config, "slangc", str, None),
         override=_string_tuple(config, "override"),
+        proprietary=_optional(config, "proprietary", bool, False),
     )
 
 

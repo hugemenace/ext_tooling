@@ -164,6 +164,31 @@ def test_license_is_rendered_from_the_project(tmp_path: Path) -> None:
     assert license_target.content.startswith("Demo: A demo extension\nCopyright (C) 2026 ")
 
 
+def test_a_proprietary_project_gets_its_own_license_and_no_gpl_text(tmp_path: Path) -> None:
+    open_source = make_project(tmp_path / "open")
+    proprietary = make_project(tmp_path / "closed", config="year = 2026\nproprietary = true\n")
+
+    def licensing(root: Path) -> dict[str, str]:
+        return {
+            target.path.name: target.content
+            for target in targets(load_project(root))
+            if target.path.name in ("LICENSE", "gpl-3.0.txt")
+        }
+
+    assert set(licensing(open_source)) == {"LICENSE", "gpl-3.0.txt"}
+    assert "GNU General Public License" in licensing(open_source)["LICENSE"]
+    assert set(licensing(proprietary)) == {"LICENSE"}
+    assert licensing(proprietary)["LICENSE"].startswith("Demo: A demo extension\nCopyright (C) 2026 ")
+    assert "All rights reserved." in licensing(proprietary)["LICENSE"]
+
+
+def test_proprietary_must_be_a_boolean(tmp_path: Path) -> None:
+    make_project(tmp_path, config='year = 2026\nproprietary = "yes"\n')
+
+    with pytest.raises(ProjectError, match="'proprietary' must be a bool"):
+        load_project(tmp_path)
+
+
 def test_the_ci_workflow_is_synced_everywhere_but_the_tooling(tmp_path: Path) -> None:
     workflows = [target for target in targets(load_project(make_project(tmp_path))) if target.path.name == "ci.yml"]
 

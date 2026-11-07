@@ -35,6 +35,7 @@ RUST_DIRECTORY = CONFIGS_DIRECTORY / "rust"
 RUST_FILES = ("rustfmt.toml", "clippy.toml")
 RUST_TOOLCHAIN = "rust-toolchain.toml"
 SEEDED_FILES = ("pyrightconfig.json", "ruff.toml")
+GPL_TEXT = "gpl-3.0.txt"
 WORKFLOW = Path(".github") / "workflows" / "ci.yml"
 VSCODE_SETTINGS = Path(".vscode") / "settings.json"
 RELEASE_PROFILE = re.compile(r"^\[profile\.release\]\n(?:[^\[\n].*\n?|\n)*", re.MULTILINE)
@@ -99,12 +100,13 @@ def write_text(path: Path, content: str) -> None:
 
 
 def _copied(project: Project) -> list[Target]:
+    skipped = {CONFIGS_DIRECTORY / VSCODE_SETTINGS, *([CONFIGS_DIRECTORY / GPL_TEXT] if project.proprietary else [])}
     sources = sorted(path for path in CONFIGS_DIRECTORY.rglob("*") if path.is_file())
 
     return [
         Target(project.root / source.relative_to(CONFIGS_DIRECTORY), read_text(source))
         for source in sources
-        if RUST_DIRECTORY not in source.parents and source != CONFIGS_DIRECTORY / VSCODE_SETTINGS
+        if RUST_DIRECTORY not in source.parents and source not in skipped
     ]
 
 
@@ -123,8 +125,9 @@ def _vscode_settings(project: Project) -> Target:
 
 def _license(project: Project) -> Target:
     values = {"name": project.name, "tagline": project.tagline, "year": str(project.year)}
+    template = "LICENSE.proprietary.template" if project.proprietary else "LICENSE.template"
 
-    return Target(project.root / "LICENSE", render(read_text(TEMPLATES_DIRECTORY / "LICENSE.template"), values))
+    return Target(project.root / "LICENSE", render(read_text(TEMPLATES_DIRECTORY / template), values))
 
 
 def _rust(project: Project) -> list[Target]:
