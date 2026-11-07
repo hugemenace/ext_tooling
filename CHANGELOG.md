@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.21.0 — 2026-11-07
+
+### Features
+
+- Let a closed-source repository opt out of the GPL licence
+
 ## 1.20.0 — 2026-11-01
 
 ### Features
