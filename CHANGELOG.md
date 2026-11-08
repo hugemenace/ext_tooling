@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.22.0 — 2026-11-08
+
+### Features
+
+- Smoke test with Blender 5.2.3, the latest LTS
+
+### Bug Fixes
+
+- Retry refused Blender downloads, check them against pinned digests and cache them in CI
+
 ## 1.21.1 — 2026-11-08
 
 Maintenance release.
