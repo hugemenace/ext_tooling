@@ -26,10 +26,11 @@ import hashlib
 import tarfile
 import argparse
 import tempfile
+import urllib.error
 
 from pathlib import Path
+from typing import NamedTuple
 from lib.downloads import open_url
-from http.client import HTTPResponse
 from lib.native import host_platform
 from lib.project import ProjectError, load_project
 from lib.exit_codes import SUCCESS, FAILURE, USAGE_ERROR
@@ -50,6 +51,11 @@ class InstallError(Exception):
     pass
 
 
+class ReleaseAsset(NamedTuple):
+    digest: str
+    url: str
+
+
 def check_version(version: str) -> None:
     if VERSION_PATTERN.fullmatch(version) is None:
         raise InstallError(f"'slangc' must be a Slang release version such as 2026.18.2, not '{version}'")
@@ -68,7 +74,7 @@ def release_url(version: str) -> str:
     return f"https://api.github.com/repos/{REPOSITORY}/releases/tags/v{version}"
 
 
-def expected_digest(release: dict[str, object], file_name: str) -> str:
+def release_asset(release: dict[str, object], file_name: str) -> ReleaseAsset:
     assets = release.get("assets")
 
     for asset in assets if isinstance(assets, list) else []:
@@ -80,7 +86,12 @@ def expected_digest(release: dict[str, object], file_name: str) -> str:
         if algorithm != "sha256" or not digest:
             raise InstallError(f"GitHub publishes no SHA-256 digest for {file_name}")
 
-        return digest
+        url = asset.get("url")
+
+        if not isinstance(url, str) or not url:
+            raise InstallError(f"GitHub publishes no API address for {file_name}")
+
+        return ReleaseAsset(digest, url)
 
     raise InstallError(f"{file_name} isn't in Slang's published release")
 
@@ -94,18 +105,17 @@ def install(version: str, directory: Path) -> Path:
 
     file_name = archive_name(version)
 
-    with _open(release_url(version), os.environ.get(TOKEN_VARIABLE)) as response:
-        expected = expected_digest(json.load(response), file_name)
+    token = os.environ.get(TOKEN_VARIABLE)
+
+    with open_url(release_url(version), {"Authorization": f"Bearer {token}"} if token else None) as response:
+        asset = release_asset(json.load(response), file_name)
 
     with tempfile.TemporaryDirectory() as temporary:
         archive = Path(temporary) / file_name
-        print(f"Downloading {archive_url(version)}", file=sys.stderr, flush=True)
-
-        with _open(archive_url(version), None) as response, archive.open("wb") as file:
-            shutil.copyfileobj(response, file)
+        _download(version, asset, archive)
 
         with archive.open("rb") as file:
-            if hashlib.file_digest(file, "sha256").hexdigest() != expected:
+            if hashlib.file_digest(file, "sha256").hexdigest() != asset.digest:
                 raise InstallError(f"{file_name} doesn't match the digest GitHub publishes for it")
 
         with tarfile.open(archive) as tar:
@@ -117,8 +127,21 @@ def install(version: str, directory: Path) -> Path:
     return binary.parent
 
 
-def _open(url: str, token: str | None) -> HTTPResponse:
-    return open_url(url, {"Authorization": f"Bearer {token}"} if token else None)
+# Neither download sends the token. Otherwise, `urllib` would
+# send it on to the file storage host that GitHub redirects to.
+def _download(version: str, asset: ReleaseAsset, archive: Path) -> None:
+    print(f"Downloading {archive_url(version)}", file=sys.stderr, flush=True)
+
+    # If GitHub fails a release's download link, its API can still serve the same file. So
+    # the link is tried once, and the API is used with the usual retries if the link fails.
+    try:
+        response = open_url(archive_url(version), retry_delays=())
+    except urllib.error.URLError as error:
+        print(f"Download failed ({error}), downloading {asset.url} instead", file=sys.stderr, flush=True)
+        response = open_url(asset.url, {"Accept": "application/octet-stream"})
+
+    with response, archive.open("wb") as file:
+        shutil.copyfileobj(response, file)
 
 
 def _parse_arguments() -> argparse.Namespace:

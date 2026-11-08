@@ -24,6 +24,7 @@ import urllib.request
 
 from http import HTTPStatus
 from http.client import HTTPResponse
+from collections.abc import Sequence
 
 
 # download.blender.org refuses Python's default user agent.
@@ -43,10 +44,14 @@ RETRY_STATUSES = frozenset({
 })
 
 
-def open_url(url: str, headers: dict[str, str] | None = None) -> HTTPResponse:
+def open_url(
+    url: str,
+    headers: dict[str, str] | None = None,
+    retry_delays: Sequence[float] = RETRY_DELAYS,
+) -> HTTPResponse:
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, **(headers or {})})
 
-    for delay in RETRY_DELAYS:
+    for delay in retry_delays:
         try:
             return urllib.request.urlopen(request)
         except urllib.error.HTTPError as error:

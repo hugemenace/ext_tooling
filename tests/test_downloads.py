@@ -91,3 +91,15 @@ def test_every_request_sends_the_user_agent_and_any_extra_headers(monkeypatch: p
 
     assert requests[0].get_header("User-agent") == downloads.USER_AGENT
     assert requests[0].get_header("Authorization") == "Bearer token"
+
+
+def test_no_retry_delays_means_a_single_attempt(monkeypatch: pytest.MonkeyPatch) -> None:
+    delays: list[float] = []
+    monkeypatch.setattr(time, "sleep", delays.append)
+    failures: list[Exception] = [http_error(HTTPStatus.GATEWAY_TIMEOUT)]
+    monkeypatch.setattr(downloads.urllib.request, "urlopen", failing_then(failures))
+
+    with pytest.raises(urllib.error.HTTPError, match="504"):
+        downloads.open_url("https://example.invalid", retry_delays=())
+
+    assert delays == []
