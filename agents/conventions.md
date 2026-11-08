@@ -1,6 +1,6 @@
 # Huge Menace Conventions
 
-These conventions apply to every Huge Menace extension repository: the add-ons (`ext_relay`, `ext_uven`, `ext_select_pro`) and the shared repositories (`ext_tooling`, `ext_common`, `ext_repository`). They are written for anyone changing the code, people and coding agents alike.
+These conventions apply to every Huge Menace extension repository: Huge Menace's extensions and the shared repositories. They are written for anyone changing the code, people and coding agents alike.
 
 Every repository follows the same style and naming, with no exceptions for older code. Each repository's `AGENTS.md` covers what is specific to it: its architecture, and any edge cases these conventions don't settle. Where the two disagree, the repository's `AGENTS.md` wins.
 
@@ -103,7 +103,7 @@ Run `format.py` and basedpyright over any file you touch before handing work bac
 **Shared configs.** `sync.py` copies these from `tooling` and `--check` fails on any drift, so change them in `ext_tooling`, never in place:
 
 - `.editorconfig`, `.gitattributes`, `.gitignore` and `.vscode/settings.json`, which also links rust-analyzer to each crate in `ext.toml`, since it doesn't look for one as deep as `modules/native`;
-- `LICENSE` (filled in from the project's name and tagline), `gpl-3.0.txt` and `.github/` (funding, issue and PR templates). A closed-source repository sets `proprietary = true` in `ext.toml`, which swaps `LICENSE` for an all-rights-reserved one and leaves out `gpl-3.0.txt`;
+- `LICENSE` (filled in from the project's name and tagline), `gpl-3.0.txt` and `.github/`: funding, issue and PR templates, `CODEOWNERS`, the Dependabot config, and the contributing guide, security policy and code of conduct. A closed-source repository sets `proprietary = true` in `ext.toml`, which swaps `LICENSE` for an all-rights-reserved one and leaves out `gpl-3.0.txt` and those last three files;
 - `.github/workflows/ci.yml`, which calls the shared workflow in `ext_tooling`;
 - for each crate in `ext.toml`: `rustfmt.toml`, `clippy.toml` and the `[profile.release]` table of `Cargo.toml`;
 - if `ext.toml` lists a crate, `rust-toolchain.toml` at the root, which pins the Rust release that every machine and CI use.
