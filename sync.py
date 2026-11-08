@@ -36,6 +36,7 @@ RUST_FILES = ("rustfmt.toml", "clippy.toml")
 RUST_TOOLCHAIN = "rust-toolchain.toml"
 SEEDED_FILES = ("pyrightconfig.json", "ruff.toml")
 GPL_TEXT = "gpl-3.0.txt"
+COMMUNITY_FILES = ("CONTRIBUTING.md", "SECURITY.md", "CODE_OF_CONDUCT.md")
 WORKFLOW = Path(".github") / "workflows" / "ci.yml"
 VSCODE_SETTINGS = Path(".vscode") / "settings.json"
 RELEASE_PROFILE = re.compile(r"^\[profile\.release\]\n(?:[^\[\n].*\n?|\n)*", re.MULTILINE)
@@ -99,8 +100,10 @@ def write_text(path: Path, content: str) -> None:
         file.write(content)
 
 
+# A closed-source repository takes no contributions, so it gets no GPL text and no contributor guides.
 def _copied(project: Project) -> list[Target]:
-    skipped = {CONFIGS_DIRECTORY / VSCODE_SETTINGS, *([CONFIGS_DIRECTORY / GPL_TEXT] if project.proprietary else [])}
+    closed = [CONFIGS_DIRECTORY / GPL_TEXT, *(CONFIGS_DIRECTORY / ".github" / name for name in COMMUNITY_FILES)]
+    skipped = {CONFIGS_DIRECTORY / VSCODE_SETTINGS, *(closed if project.proprietary else [])}
     sources = sorted(path for path in CONFIGS_DIRECTORY.rglob("*") if path.is_file())
 
     return [

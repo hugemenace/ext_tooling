@@ -182,6 +182,26 @@ def test_a_proprietary_project_gets_its_own_license_and_no_gpl_text(tmp_path: Pa
     assert "All rights reserved." in licensing(proprietary)["LICENSE"]
 
 
+def test_only_an_open_source_project_gets_the_community_files(tmp_path: Path) -> None:
+    open_source = make_project(tmp_path / "open")
+    proprietary = make_project(tmp_path / "closed", config="year = 2026\nproprietary = true\n")
+
+    def github_files(root: Path) -> set[str]:
+        github = root / ".github"
+
+        return {
+            target.path.relative_to(github).as_posix()
+            for target in targets(load_project(root))
+            if github in target.path.parents
+        }
+
+    community = {"CONTRIBUTING.md", "SECURITY.md", "CODE_OF_CONDUCT.md"}
+
+    assert community | {"CODEOWNERS", "dependabot.yml"} <= github_files(open_source)
+    assert not community & github_files(proprietary)
+    assert {"CODEOWNERS", "dependabot.yml"} <= github_files(proprietary)
+
+
 def test_proprietary_must_be_a_boolean(tmp_path: Path) -> None:
     make_project(tmp_path, config='year = 2026\nproprietary = "yes"\n')
 
