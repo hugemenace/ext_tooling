@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.24.0 — 2026-11-08
+
+### Features
+
+- Check that each pull request's title is a conventional commit
+- Link Discord and support email from the new issue page
+
 ## 1.23.0 — 2026-11-08
 
 ### Features
