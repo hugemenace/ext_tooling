@@ -37,7 +37,7 @@ RUST_TOOLCHAIN = "rust-toolchain.toml"
 SEEDED_FILES = ("pyrightconfig.json", "ruff.toml")
 GPL_TEXT = "gpl-3.0.txt"
 COMMUNITY_FILES = ("CONTRIBUTING.md", "SECURITY.md", "CODE_OF_CONDUCT.md")
-WORKFLOW = Path(".github") / "workflows" / "ci.yml"
+WORKFLOWS = (Path(".github") / "workflows" / "ci.yml", Path(".github") / "workflows" / "pr_title.yml")
 VSCODE_SETTINGS = Path(".vscode") / "settings.json"
 RELEASE_PROFILE = re.compile(r"^\[profile\.release\]\n(?:[^\[\n].*\n?|\n)*", re.MULTILINE)
 
@@ -156,11 +156,14 @@ def _rust(project: Project) -> list[Target]:
 
 
 def _workflow(project: Project) -> list[Target]:
-    # In the tooling, `ci.yml` is the shared workflow itself, so no workflow that calls it is written.
+    # In the tooling, each workflow is the shared workflow itself, so no workflow that calls it is written.
     if project.is_tooling:
         return []
 
-    return [Target(project.root / WORKFLOW, read_text(TEMPLATES_DIRECTORY / f"{WORKFLOW.name}.template"))]
+    return [
+        Target(project.root / workflow, read_text(TEMPLATES_DIRECTORY / f"{workflow.name}.template"))
+        for workflow in WORKFLOWS
+    ]
 
 
 def _seeded(project: Project) -> list[Target]:

@@ -30,6 +30,7 @@ TYPES = ("feat", "fix", "perf", "refactor", "chore", "test", "docs", "ci", "buil
 SUBJECT = re.compile(r"^(?P<type>[a-z]+)(?:\((?P<scope>[a-z0-9_./-]+)\))?(?P<breaking>!)?: (?P<subject>\S.*)$")
 STABLE_TAG = re.compile(r"^v\d+\.\d+\.\d+$")
 GIT_GENERATED = ("Merge ", 'Revert "', "fixup! ", "squash! ", "amend! ")
+NOT_CONVENTIONAL = f"Not a conventional commit: `type(scope): subject`, where type is one of {', '.join(TYPES)}"
 
 
 @dataclass(frozen=True)
@@ -71,7 +72,16 @@ def message_problem(message: str) -> str | None:
         return "A commit message is one subject line, with no body or footer"
 
     if parse_subject(lines[0]) is None:
-        return f"Not a conventional commit: `type(scope): subject`, where type is one of {', '.join(TYPES)}"
+        return NOT_CONVENTIONAL
+
+    return None
+
+
+# A pull request is squash merged with its title as the commit message, so
+# a title gets none of the exceptions for the messages git writes itself.
+def title_problem(title: str) -> str | None:
+    if parse_subject(title.strip()) is None:
+        return NOT_CONVENTIONAL
 
     return None
 

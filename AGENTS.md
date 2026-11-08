@@ -21,7 +21,9 @@ ext_tooling/
 ├── configs/                      files sync.py copies as they are
 ├── templates/                    files sync.py renders or seeds, and the README template
 ├── agents/conventions.md         the shared conventions
-├── .github/workflows/ci.yml      the shared CI workflow every repository calls
+├── .github/workflows/
+│   ├── ci.yml                    the shared CI workflow every repository calls
+│   └── pr_title.yml              the shared pull request title check every repository calls
 ├── pyrightconfig.base.json       the type-checking base every repository extends
 ├── ruff.base.toml                the ruff base every repository extends
 ├── requirements-dev.txt          the dev dependencies for every repository, pinned with their wheels' hashes
@@ -40,5 +42,5 @@ ext_tooling/
 - **Tests** build throwaway projects and git repositories in `tmp_path`, and never change this repository. Tests that need Blender run only when `BLENDER_MIN` is set, and skip otherwise. Downloads aren't tested in pytest: check them by hand.
 - **Shared files.** A change under `configs/` or `templates/` changes every repository the next time it moves its submodule and runs `sync.py`. A change to `pyrightconfig.base.json`, `ruff.base.toml` or `requirements-dev.txt` can turn their checks red. Run the checks in each affected repository before releasing such a change.
 - **Dev dependencies.** `requirements-dev.txt` pins every package `.venv` installs, including each package's own dependencies, and `bootstrap.py` installs only wheels that match its hashes. To change a version, edit it there and run `python pin_requirements.py`, which writes the hashes from PyPI. It refuses a version with a wheel less than 7 days old. If a new version needs another package, `bootstrap.py` fails until that package is pinned too.
-- **The CI workflow** is called at `@v1` by every repository, so a release changes their CI at once. A change to its inputs, secrets or required setup is a breaking change: it needs a `!` commit and a new major version tag.
+- **The shared workflows** are called at `@v1` by every repository, so a release changes their CI at once. A change to a workflow's inputs, secrets or required setup is a breaking change: it needs a `!` commit and a new major version tag.
 - **Major version tag.** `release.py` moves `v1` when it releases this repository. Never move or delete it by hand.

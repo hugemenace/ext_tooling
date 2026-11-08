@@ -22,7 +22,7 @@ import pytest
 from pathlib import Path
 from lib.project import TOOLING_DIRECTORY, ProjectError, load_project
 from sync import (
-    WORKFLOW, RUST_TOOLCHAIN, VSCODE_SETTINGS, Target, render, targets, is_stale, write_text, with_release_profile,
+    WORKFLOWS, RUST_TOOLCHAIN, VSCODE_SETTINGS, Target, render, targets, is_stale, write_text, with_release_profile,
 )
 
 
@@ -209,12 +209,22 @@ def test_proprietary_must_be_a_boolean(tmp_path: Path) -> None:
         load_project(tmp_path)
 
 
-def test_the_ci_workflow_is_synced_everywhere_but_the_tooling(tmp_path: Path) -> None:
-    workflows = [target for target in targets(load_project(make_project(tmp_path))) if target.path.name == "ci.yml"]
+def test_the_workflows_are_synced_everywhere_but_the_tooling(tmp_path: Path) -> None:
+    def workflows(root: Path) -> dict[str, str]:
+        return {
+            target.path.name: target.content
+            for target in targets(load_project(root))
+            if target.path.parent == root / ".github" / "workflows"
+        }
 
-    assert [target.path for target in workflows] == [tmp_path / WORKFLOW]
-    assert "uses: hugemenace/ext_tooling/.github/workflows/ci.yml@v1" in workflows[0].content
-    assert not any(target.path.name == "ci.yml" for target in targets(load_project(TOOLING_DIRECTORY)))
+    synced = workflows(make_project(tmp_path))
+
+    assert [tmp_path / workflow for workflow in WORKFLOWS] == [
+        tmp_path / ".github" / "workflows" / name for name in synced
+    ]
+    assert "uses: hugemenace/ext_tooling/.github/workflows/ci.yml@v1" in synced["ci.yml"]
+    assert "uses: hugemenace/ext_tooling/.github/workflows/pr_title.yml@v1" in synced["pr_title.yml"]
+    assert not workflows(TOOLING_DIRECTORY)
 
 
 def test_seeded_files_are_only_stale_when_missing(tmp_path: Path) -> None:

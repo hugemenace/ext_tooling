@@ -24,6 +24,9 @@ from lib.project import TOOLING_DIRECTORY
 
 WORKFLOW = TOOLING_DIRECTORY / ".github" / "workflows" / "ci.yml"
 TEMPLATE = TOOLING_DIRECTORY / "templates" / "ci.yml.template"
+TITLE_WORKFLOW = TOOLING_DIRECTORY / ".github" / "workflows" / "pr_title.yml"
+TITLE_TEMPLATE = TOOLING_DIRECTORY / "templates" / "pr_title.yml.template"
+EVENT = re.compile(r"\$\{\{ *github\.event\.[^}]*\}\}")
 SECRET = re.compile(r"secrets\.(?P<name>[A-Z_]+)")
 JOB = re.compile(r"^  (?P<name>[a-z-]+):\n", re.MULTILINE)
 
@@ -69,3 +72,37 @@ def test_the_dispatch_job_runs_no_repository_code() -> None:
     assert "actions/checkout" not in dispatch
     assert "python" not in dispatch
     assert "permissions: {}" in dispatch
+
+
+def test_the_title_workflow_declares_every_secret_it_reads_and_the_caller_passes_only_those() -> None:
+    workflow = TITLE_WORKFLOW.read_text("utf-8")
+    template = TITLE_TEMPLATE.read_text("utf-8")
+
+    assert {match.group("name") for match in SECRET.finditer(workflow)} == declared_secrets(workflow)
+    assert {match.group("name") for match in SECRET.finditer(template)} == declared_secrets(workflow)
+
+
+# A title is written by whoever opens the pull request, so a script that has it pasted into its text
+# runs whatever the title holds. The title is passed to the script in an environment variable instead.
+def test_the_title_reaches_the_script_only_through_the_environment() -> None:
+    workflow = TITLE_WORKFLOW.read_text("utf-8")
+    lines = [line.strip() for line in workflow.splitlines() if EVENT.search(line)]
+
+    assert lines == ["TITLE: ${{ github.event.pull_request.title }}"]
+
+
+# The title can change without a new commit, so the check runs again whenever the pull request is edited.
+def test_the_title_is_checked_again_when_the_pull_request_is_edited() -> None:
+    for path in (TITLE_WORKFLOW, TITLE_TEMPLATE):
+        assert "types: [opened, edited, synchronize, reopened]" in path.read_text("utf-8")
+
+
+def test_the_title_workflow_can_only_read() -> None:
+    workflow = TITLE_WORKFLOW.read_text("utf-8")
+
+    assert "permissions:\n  contents: read\n" in workflow
+    assert not re.search(r"(?m)^\s*[a-z-]+: write$", workflow)
+
+
+def test_the_title_workflow_checks_the_title_as_a_title() -> None:
+    assert 'commit_msg.py" --title "$RUNNER_TEMP/title"' in TITLE_WORKFLOW.read_text("utf-8")

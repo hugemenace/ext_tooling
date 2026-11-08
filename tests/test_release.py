@@ -17,6 +17,7 @@
 # ~~~
 
 
+import sys
 import stat
 import pytest
 import datetime
@@ -25,9 +26,10 @@ import dataclasses
 
 from pathlib import Path
 from sync import write_text
-from lib.project import load_project
-from lib.commits import message_problem, parse_subject
+from lib.exit_codes import SUCCESS, FAILURE
+from lib.project import TOOLING_DIRECTORY, load_project
 from lib.changelog import EMPTY, bump_for, section, with_section
+from lib.commits import title_problem, message_problem, parse_subject
 from release import ReleaseError, apply, undo, plan_release, release_notes, commit_and_tag, check_preconditions
 from lib.versions import (
     Version, VersionError, stamp_cargo, parse_version, stamp_manifest, stamp_metadata, stamp_cargo_lock,
@@ -92,6 +94,25 @@ def test_commit_messages_are_one_conventional_line() -> None:
     assert message_problem("fix: keep the selection\n\nWith a body.\n") is not None
     assert message_problem("Fixed it\n") is not None
     assert message_problem("\n# only comments\n") is not None
+
+
+# A pull request is squash merged with its title as the commit message, so git's own messages are not allowed as titles.
+def test_pull_request_titles_are_conventional_with_no_exceptions() -> None:
+    assert title_problem("fix: keep the selection") is None
+    assert title_problem("Merge branch 'main'") is not None
+    assert title_problem('Revert "fix: keep the selection"') is not None
+    assert title_problem("fixup! fix: keep the selection") is not None
+    assert title_problem("# fix: keep the selection") is not None
+    assert title_problem("Fixed it") is not None
+
+
+def test_commit_msg_checks_a_title_with_the_title_flag(tmp_path: Path) -> None:
+    title = tmp_path / "title"
+    title.write_text("Merge my changes\n", encoding="utf-8")
+    script = [sys.executable, str(TOOLING_DIRECTORY / "commit_msg.py")]
+
+    assert subprocess.run([*script, str(title)], capture_output=True).returncode == SUCCESS
+    assert subprocess.run([*script, "--title", str(title)], capture_output=True).returncode == FAILURE
 
 
 def test_versions_bump_and_parse() -> None:
