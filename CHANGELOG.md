@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.22.1 — 2026-11-08
+
+### Bug Fixes
+
+- Retry slangc downloads that fail or time out
+- Download slangc through GitHub's API when its release link fails
+
 ## 1.22.0 — 2026-11-08
 
 ### Features
