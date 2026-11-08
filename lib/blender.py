@@ -26,3 +26,11 @@ MINIMUM = Version(4, 5, 0)
 # This is the newest Blender release, and CI runs the smoke test with it
 # as well. If Blender publishes a newer release, update this version.
 LATEST = Version(5, 2, 2)
+
+# These are the SHA-256 digests of the two versions' Linux builds, which
+# `install_blender.py` checks each download against. If either version changes,
+# `python install_blender.py --digests` prints the digests Blender publishes for both.
+DIGESTS = {
+    MINIMUM: "1188b95cc12321c770b631939f7c25a096910b6f884a990bf9c0f62d52b38aec",
+    LATEST: "84098912789dc450e95697c4184fb8a90acbe5111c2ba4aede3fecb57806a168",
+}

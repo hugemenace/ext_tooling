@@ -67,7 +67,7 @@ Run them from the repository root.
 | Write the names the usage stats can count to `dist/allowlist.json` | `python tooling/allowlist.py` |
 | Release | `python tooling/release.py [patch \| minor \| major \| X.Y.Z] [--dry-run]` |
 
-Each script's `--help` lists the rest of its options. The smoke test, packaging and `allowlist.py` find Blender through the `BLENDER_MIN` and `BLENDER_LATEST` environment variables. On Linux, `python tooling/install_blender.py --into <folder>` downloads both builds and prints those variables, and `python tooling/install_slangc.py --into <folder>` downloads the pinned `slangc` and prints the folder to add to `PATH`.
+Each script's `--help` lists the rest of its options. The smoke test, packaging and `allowlist.py` find Blender through the `BLENDER_MIN` and `BLENDER_LATEST` environment variables. On Linux, `python tooling/install_blender.py --into <folder>` downloads both builds, checks each against the digest pinned in `lib/blender.py`, and prints those variables. `--archives <folder>` keeps the downloads to reuse, and `python tooling/install_slangc.py --into <folder>` downloads the pinned `slangc` and prints the folder to add to `PATH`.
 
 ### CI
 

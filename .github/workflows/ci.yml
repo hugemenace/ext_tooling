@@ -205,13 +205,30 @@ jobs:
           pattern: native-*
           merge-multiple: true
 
+      # download.blender.org sometimes refuses requests from CI runners, so the
+      # archives are cached. The key changes with the pinned versions and digests.
+      # `install_blender.py` checks a restored archive against its digest before use.
+      - name: Restore the Blender archives
+        if: needs.plan.outputs.blender == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.tool_cache }}/blender-archives
+          key: blender-${{ hashFiles(format('{0}/lib/blender.py', env.TOOLING)) }}
+
+      # A repository whose tooling predates `--archives` cannot keep the archives.
       - name: Install Blender
         if: needs.plan.outputs.blender == 'true'
         run: |
           sudo apt-get update --quiet
           sudo apt-get install --yes --quiet --no-install-recommends \
             libgl1 libsm6 libx11-6 libxext6 libxfixes3 libxi6 libxkbcommon0 libxrender1
-          python "$TOOLING/install_blender.py" --into "$RUNNER_TOOL_CACHE/blender" >> "$GITHUB_ENV"
+
+          options=()
+          if grep --quiet -- "--archives" "$TOOLING/install_blender.py"; then
+            options=(--archives "$RUNNER_TOOL_CACHE/blender-archives")
+          fi
+
+          python "$TOOLING/install_blender.py" --into "$RUNNER_TOOL_CACHE/blender" "${options[@]}" >> "$GITHUB_ENV"
 
       # The builds use the committed shader output, so only the checks need slangc.
       - name: Install slangc
