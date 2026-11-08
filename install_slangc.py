@@ -26,9 +26,9 @@ import hashlib
 import tarfile
 import argparse
 import tempfile
-import urllib.request
 
 from pathlib import Path
+from lib.downloads import open_url
 from http.client import HTTPResponse
 from lib.native import host_platform
 from lib.project import ProjectError, load_project
@@ -40,8 +40,6 @@ PLATFORM = "linux-x64"
 
 # Slang's release tags have two to four numbers, such as `v2026.20` and `v2026.12.0.1`.
 VERSION_PATTERN = re.compile(r"\d+(\.\d+){1,3}")
-
-USER_AGENT = "hugemenace-ext-tooling"
 
 # Without a token, GitHub allows 60 API requests an hour from each IP address. CI passes
 # its workflow token in this variable, so the request counts against the token's own limit.
@@ -120,12 +118,7 @@ def install(version: str, directory: Path) -> Path:
 
 
 def _open(url: str, token: str | None) -> HTTPResponse:
-    headers = {"User-Agent": USER_AGENT}
-
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
-
-    return urllib.request.urlopen(urllib.request.Request(url, headers=headers))
+    return open_url(url, {"Authorization": f"Bearer {token}"} if token else None)
 
 
 def _parse_arguments() -> argparse.Namespace:

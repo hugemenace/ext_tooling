@@ -18,19 +18,15 @@
 
 
 import sys
-import time
 import shutil
 import hashlib
 import tarfile
 import argparse
 import tempfile
-import urllib.error
-import urllib.request
 
 from pathlib import Path
-from http import HTTPStatus
 from lib.versions import Version
-from http.client import HTTPResponse
+from lib.downloads import open_url
 from lib.native import host_platform
 from lib.blender import LATEST, DIGESTS, MINIMUM
 from concurrent.futures import ThreadPoolExecutor
@@ -41,21 +37,6 @@ from lib.exit_codes import SUCCESS, FAILURE, USAGE_ERROR
 RELEASES = "https://download.blender.org/release"
 PLATFORM = "linux-x64"
 
-# download.blender.org refuses Python's default user agent.
-USER_AGENT = "hugemenace-ext-tooling"
-
-# download.blender.org is behind Cloudflare, which sometimes refuses a request from a CI runner's
-# address. A refused or failed request is tried again after each of these pauses, in seconds.
-RETRY_DELAYS = (5, 15, 45)
-
-RETRY_STATUSES = frozenset({
-    HTTPStatus.FORBIDDEN,
-    HTTPStatus.TOO_MANY_REQUESTS,
-    HTTPStatus.INTERNAL_SERVER_ERROR,
-    HTTPStatus.BAD_GATEWAY,
-    HTTPStatus.SERVICE_UNAVAILABLE,
-    HTTPStatus.GATEWAY_TIMEOUT,
-})
 VARIABLES = {"BLENDER_MIN": MINIMUM, "BLENDER_LATEST": LATEST}
 
 
@@ -134,26 +115,6 @@ def _download(version: Version, digest: str, archive: Path) -> None:
 def _file_digest(path: Path) -> str:
     with path.open("rb") as file:
         return hashlib.file_digest(file, "sha256").hexdigest()
-
-
-def open_url(url: str) -> HTTPResponse:
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-
-    for delay in RETRY_DELAYS:
-        try:
-            return urllib.request.urlopen(request)
-        except urllib.error.HTTPError as error:
-            if error.code not in RETRY_STATUSES:
-                raise
-
-            reason = str(error)
-        except urllib.error.URLError as error:
-            reason = str(error)
-
-        print(f"install_blender: {url} failed ({reason}), trying again in {delay}s", file=sys.stderr, flush=True)
-        time.sleep(delay)
-
-    return urllib.request.urlopen(request)
 
 
 def _parse_arguments() -> argparse.Namespace:

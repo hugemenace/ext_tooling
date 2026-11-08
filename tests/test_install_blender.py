@@ -18,18 +18,13 @@
 
 
 import io
-import time
 import pytest
 import hashlib
 import tarfile
-import urllib.error
 import install_blender
 
 from pathlib import Path
-from http import HTTPStatus
 from lib.versions import Version
-from email.message import Message
-from collections.abc import Callable
 from lib.blender import LATEST, DIGESTS, MINIMUM
 from install_blender import InstallError, archive_url, checksums_url, expected_digest
 
@@ -142,52 +137,3 @@ def test_without_an_archives_folder_nothing_is_kept(monkeypatch: pytest.MonkeyPa
 
     assert binary.read_bytes() == b"binary"
     assert [path.name for path in (tmp_path / "into").iterdir()] == ["blender-4.5.0-linux-x64"]
-
-
-def failing_then(failures: list[Exception]) -> Callable[..., io.BytesIO]:
-    def fake_urlopen(request: object) -> io.BytesIO:
-        if failures:
-            raise failures.pop(0)
-
-        return io.BytesIO(b"ok")
-
-    return fake_urlopen
-
-
-def http_error(code: int) -> urllib.error.HTTPError:
-    return urllib.error.HTTPError("https://example.invalid", code, "refused", Message(), None)
-
-
-def test_a_refused_request_is_tried_again(monkeypatch: pytest.MonkeyPatch) -> None:
-    delays: list[float] = []
-    monkeypatch.setattr(time, "sleep", delays.append)
-    failures: list[Exception] = [
-        http_error(HTTPStatus.FORBIDDEN), urllib.error.URLError("reset"), http_error(HTTPStatus.SERVICE_UNAVAILABLE),
-    ]
-    monkeypatch.setattr(install_blender.urllib.request, "urlopen", failing_then(failures))
-
-    assert install_blender.open_url("https://example.invalid").read() == b"ok"
-    assert delays == list(install_blender.RETRY_DELAYS)
-
-
-def test_a_request_that_keeps_failing_raises_its_last_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    delays: list[float] = []
-    monkeypatch.setattr(time, "sleep", delays.append)
-    failures: list[Exception] = [http_error(HTTPStatus.FORBIDDEN) for _ in range(len(install_blender.RETRY_DELAYS) + 1)]
-    monkeypatch.setattr(install_blender.urllib.request, "urlopen", failing_then(failures))
-
-    with pytest.raises(urllib.error.HTTPError, match="403"):
-        install_blender.open_url("https://example.invalid")
-
-    assert failures == []
-
-
-def test_a_missing_file_is_not_tried_again(monkeypatch: pytest.MonkeyPatch) -> None:
-    delays: list[float] = []
-    monkeypatch.setattr(time, "sleep", delays.append)
-    monkeypatch.setattr(install_blender.urllib.request, "urlopen", failing_then([http_error(HTTPStatus.NOT_FOUND)]))
-
-    with pytest.raises(urllib.error.HTTPError, match="404"):
-        install_blender.open_url("https://example.invalid")
-
-    assert delays == []
