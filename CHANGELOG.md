@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.23.0 — 2026-11-08
+
+### Features
+
+- Sync Dependabot, CODEOWNERS and the community files
+
 ## 1.22.1 — 2026-11-08
 
 ### Bug Fixes
