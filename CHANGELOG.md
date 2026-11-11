@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.25.0 — 2026-11-11
+
+### Features
+
+- Smoke test with Blender 5.3.0
+
 ## 1.24.0 — 2026-11-08
 
 ### Features
