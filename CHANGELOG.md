@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.26.0 — 2026-11-16
+
+### Features
+
+- Support library and test crates in ext.toml
+- Record what a panel or menu draws for a snapshot
+
 ## 1.25.0 — 2026-11-11
 
 ### Features
