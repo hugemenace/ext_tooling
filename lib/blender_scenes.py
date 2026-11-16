@@ -27,6 +27,7 @@ import addon_utils
 
 from typing import Any
 from pathlib import Path
+from functools import partial
 from bpy_extras import view3d_utils
 from contextlib import contextmanager
 from bpy.types import Area, Mesh, Object
@@ -451,36 +452,70 @@ EDITORS: dict[str, dict[str, Any]] = {
 # Background Blender has no layout to draw into, so a draw function draws into this recorder instead. The recorder
 # checks every property, operator, menu and list that is drawn against what is registered. Blender itself only
 # shows a renamed or removed name as a missing row when the panel is open, so the recorder reports it.
+#
+# If `items` is given, each item drawn is also added to it, in the order drawn, so a test can compare what a user
+# sees. A nested layout is added as one item that holds its own items, and the settings made on it, such as `enabled`.
 class LayoutRecorder:
     _context: Any
     _problems: list[str]
     _where: str
+    _items: list[Any] | None
+    _settings: dict[str, Any]
 
-    def __init__(self, context: Any, problems: list[str], where: str) -> None:
+    def __init__(self, context: Any, problems: list[str], where: str, items: list[Any] | None = None) -> None:
         self.__dict__["_context"] = context
         self.__dict__["_problems"] = problems
         self.__dict__["_where"] = where
+        self.__dict__["_items"] = items
+        self.__dict__["_settings"] = {}
 
     def __getattr__(self, name: str) -> Any:
         if name in NESTING_METHODS:
-            return self._nested
+            return partial(self._nested, name)
 
         if name in ITEM_METHODS:
-            return self._item
+            return partial(self._item, name)
 
         raise AttributeError(f"{self._where}: the recorder has no layout method {name}")
 
-    def _nested(self, *arguments: Any, **options: Any) -> "LayoutRecorder":
-        return LayoutRecorder(self._context, self._problems, self._where)
+    # Each operator records the `operator_context` it is added with, so `operator_context` is left out of the settings.
+    def __setattr__(self, name: str, value: Any) -> None:
+        self.__dict__[name] = value
 
-    def _item(self, *arguments: Any, **options: Any) -> None:
-        pass
+        if name != "operator_context":
+            self._settings[name] = _plain(value)
+
+    # A nested layout starts with the `operator_context` of its parent, as it does in Blender.
+    def _nested(self, method: str, *arguments: Any, **options: Any) -> "LayoutRecorder":
+        items: list[Any] | None = None if self._items is None else []
+        layout = LayoutRecorder(self._context, self._problems, self._where, items)
+
+        if "operator_context" in self.__dict__:
+            layout.__dict__["operator_context"] = self.__dict__["operator_context"]
+
+        self._record(
+            {"layout": method, **_plain_options(options), "settings": layout.recorded_settings(), "items": items},
+        )
+
+        return layout
+
+    def _item(self, method: str, *arguments: Any, **options: Any) -> None:
+        self._record({"item": method, **_plain_options(options)})
+
+    def recorded_settings(self) -> dict[str, Any]:
+        return self._settings
+
+    def _record(self, item: dict[str, Any]) -> None:
+        if self._items is not None:
+            self._items.append(item)
 
     def prop(self, data: Any, name: str, **options: Any) -> None:
         self._check_property(data, name)
+        self._record({"prop": name, "data": _rna_name(data), **_plain_options(options)})
 
     def prop_enum(self, data: Any, name: str, value: str, **options: Any) -> None:
         self._check_property(data, name)
+        self._record({"prop_enum": name, "data": _rna_name(data), "value": value, **_plain_options(options)})
 
         if not _has_property(data, name):
             return
@@ -491,22 +526,34 @@ class LayoutRecorder:
     def prop_search(self, data: Any, name: str, search_data: Any, search_name: str, **options: Any) -> None:
         self._check_property(data, name)
         self._check_property(search_data, search_name)
+        self._record({"prop_search": name, "data": _rna_name(data), **_plain_options(options)})
 
     def operator(self, idname: str, **options: Any) -> "OperatorRecorder":
-        return OperatorRecorder(idname, self._problems, self._where)
+        properties: dict[str, Any] | None = None if self._items is None else {}
+        context = self.__dict__.get("operator_context")
+        self._record({"operator": idname, **_plain_options(options), "context": context, "properties": properties})
+
+        return OperatorRecorder(idname, self._problems, self._where, properties)
 
     def operator_menu_enum(self, idname: str, name: str, **options: Any) -> None:
+        self._record({"operator_menu_enum": idname, "property": name, **_plain_options(options)})
+
         if not OperatorRecorder(idname, self._problems, self._where).has_property(name):
             self._problems.append(f"{self._where}: {idname} has no property {name}")
 
     def template_ID(self, data: Any, name: str, **options: Any) -> None:
         self._check_property(data, name)
+        self._record({"template_ID": name, "data": _rna_name(data), **_plain_options(options)})
 
     def menu(self, idname: str, **options: Any) -> None:
+        self._record({"menu": idname, **_plain_options(options)})
+
         if not hasattr(bpy.types, idname):
             self._problems.append(f"{self._where}: no menu {idname}")
 
     def popover(self, idname: str, **options: Any) -> None:
+        self._record({"popover": idname, **_plain_options(options)})
+
         if not hasattr(bpy.types, idname):
             self._problems.append(f"{self._where}: no panel {idname}")
 
@@ -524,10 +571,16 @@ class LayoutRecorder:
             return
 
         drawer = plain_instance(cls)
+        rows: list[Any] | None = None if self._items is None else []
+        self._record({"template_list": list_type, "data": _rna_name(data), "property": name, "rows": rows})
 
         for index, item in enumerate(getattr(data, name, ())):
-            layout = LayoutRecorder(self._context, self._problems, f"{list_type}[{index}]")
+            items: list[Any] | None = None if rows is None else []
+            layout = LayoutRecorder(self._context, self._problems, f"{list_type}[{index}]", items)
             drawer.draw_item(self._context, layout, data, item, 0, active_data, active_name, index)
+
+            if rows is not None:
+                rows.append(items)
 
     def _check_property(self, data: Any, name: str) -> None:
         if data is None:
@@ -537,15 +590,19 @@ class LayoutRecorder:
 
 
 # If a button sets a property its operator does not have, pressing the button fails, so the recorder reports it.
+#
+# If `values` is given, each property that is set is also added to it.
 class OperatorRecorder:
     _problems: list[str]
     _where: str
     _properties: set[str]
+    _values: dict[str, Any] | None
 
-    def __init__(self, idname: str, problems: list[str], where: str) -> None:
+    def __init__(self, idname: str, problems: list[str], where: str, values: dict[str, Any] | None = None) -> None:
         self.__dict__["_problems"] = problems
         self.__dict__["_where"] = where
         self.__dict__["_properties"] = set()
+        self.__dict__["_values"] = values
 
         try:
             self.__dict__["_properties"] = {prop.identifier for prop in operator(idname).get_rna_type().properties}
@@ -560,9 +617,20 @@ class OperatorRecorder:
         if not self.has_property(name):
             self._problems.append(f"{self._where}: the operator has no property {name}")
 
+        if self._values is not None:
+            self._values[name] = _plain(value)
+
 
 def _has_property(data: Any, name: str) -> bool:
     return name in data.bl_rna.properties
+
+
+def _rna_name(data: Any) -> str | None:
+    return None if data is None else data.bl_rna.identifier
+
+
+def _plain_options(options: dict[str, Any]) -> dict[str, Any]:
+    return {name: _plain(value) for name, value in options.items()}
 
 
 # Background Blender has no area or space, so this context gives a panel the
@@ -712,6 +780,26 @@ def draw_everything(menu_editor: str = "VIEW_3D", appended_to: Sequence[Any] = (
         drawn[name] = _draw(type(addon_preferences).draw, proxy, CONTEXT)
 
     return {"drawn": drawn, "problems": problems}
+
+
+# One panel or menu is drawn, and each item it draws is recorded, so a test can compare what a user
+# sees with a snapshot. Menus have no editor of their own, so a menu is drawn as if in `menu_editor`.
+def record_draw(cls: type, menu_editor: str = "VIEW_3D") -> dict[str, Any]:
+    problems: list[str] = []
+    items: list[Any] = []
+    editor = getattr(cls, "bl_space_type") if issubclass(cls, bpy.types.Panel) else menu_editor
+    context = ContextProxy(editor)
+    layout = LayoutRecorder(context, problems, cls.__name__, items)
+    poll = getattr(cls, "poll", None)
+
+    if poll is not None and not poll(context):
+        return {"state": "hidden", "items": items, "settings": {}, "problems": problems}
+
+    drawer = plain_instance(cls)
+    drawer.layout = layout
+    state = _draw(drawer.draw, context)
+
+    return {"state": state, "items": items, "settings": layout.recorded_settings(), "problems": problems}
 
 
 def _draw(draw: Callable[..., Any], *arguments: Any) -> str:

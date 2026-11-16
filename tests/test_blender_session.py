@@ -178,6 +178,12 @@ class VIEW3D_PT_demo(bpy.types.Panel):
     def draw(self, context):
         self.layout.operator("object.demo_poll")
         self.layout.prop(context.scene, "demo_value")
+        self.layout.separator()
+        self.layout.operator_context = "EXEC_DEFAULT"
+        box = self.layout.box()
+        box.enabled = False
+        box.label(text="Steps", icon="INFO")
+        box.operator("object.demo_modal", text="Five").steps = 5
 
 
 class DEMO_MT_menu(bpy.types.Menu):
@@ -416,6 +422,51 @@ def test_drawing_reports_names_that_are_not_registered(extension: Path, tmp_path
         "DEMO_MT_menu: no operator object.demo_missing",
         "DEMO_MT_menu: no menu DEMO_MT_missing",
         "preferences EXTRA: DemoPreferences has no property missing",
+    ]
+
+
+# A nested layout starts with its parent's `operator_context`, so the operator in the box records `EXEC_DEFAULT`.
+@blender_only
+def test_recording_a_draw_lists_each_item_in_the_order_drawn(extension: Path, tmp_path: Path) -> None:
+    assert BLENDER is not None
+    session = install(extension, BLENDER, tmp_path, [extension / "tests" / "demo_helpers.py"])
+    script = """
+classes = scenes.addon_classes()
+scenes.record("panel", scenes.record_draw(classes["VIEW3D_PT_demo"]))
+scenes.record("menu", scenes.record_draw(classes["DEMO_MT_menu"]))
+"""
+    results = run(session, script, tmp_path).results
+
+    assert results["panel"] == {
+        "state": "drawn",
+        "items": [
+            {"operator": "object.demo_poll", "context": None, "properties": {}},
+            {"prop": "demo_value", "data": "Scene"},
+            {"item": "separator"},
+            {
+                "layout": "box",
+                "settings": {"enabled": False},
+                "items": [
+                    {"item": "label", "text": "Steps", "icon": "INFO"},
+                    {
+                        "operator": "object.demo_modal",
+                        "text": "Five",
+                        "context": "EXEC_DEFAULT",
+                        "properties": {"steps": 5},
+                    },
+                ],
+            },
+        ],
+        "settings": {},
+        "problems": [],
+    }
+    assert results["menu"]["items"] == [
+        {"operator": "object.demo_missing", "context": None, "properties": {}},
+        {"menu": "DEMO_MT_missing"},
+    ]
+    assert results["menu"]["problems"] == [
+        "DEMO_MT_menu: no operator object.demo_missing",
+        "DEMO_MT_menu: no menu DEMO_MT_missing",
     ]
 
 

@@ -340,7 +340,7 @@ Groups reload after the groups before them have registered. That ordering is wha
 
   - `run(session, script, folder, config_files)` runs a script with the add-on enabled. The script has `tooling/lib/blender_scenes.py` imported as `scenes`, and each of the add-on's `helpers` imported by its file name. It returns what the script passed to `scenes.record`, and the errors the operators it called reported.
   - **Every run starts from the default preferences.** `run` empties the profile's config folder first, because the add-on saves its preferences there and would load them in the next run. To test a saved file, such as an earlier version's preferences, pass it in `config_files`, keyed by file name.
-  - `scenes` calls operators, reads poll messages, snapshots what the add-on registers, draws every panel, menu and preferences tab into a recorder that checks the names they use, and drives modal operators.
+  - `scenes` calls operators, reads poll messages, snapshots what the add-on registers, draws every panel, menu and preferences tab into a recorder that checks the names they use, records what one panel or menu draws with `scenes.record_draw` for a snapshot, and drives modal operators.
     - `scenes.view_3d()` and `scenes.uv_editor()` run the operators called inside them in that editor, for operators that read the area, space or region.
     - `scenes.OperatorCalls` replaces a module's `bpy`, so that the operators it calls are checked for existence and properties instead of run.
   - **Helpers** that only one add-on needs, such as building its test meshes, go in its own helper module. The shared base config puts `tooling/lib` on the type checker's path, so the helper module can `import blender_scenes as scenes`.
