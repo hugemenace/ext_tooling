@@ -83,6 +83,10 @@ def project_platforms(project: Project) -> list[Platform]:
     return [platform_named(name) for name in project.platforms]
 
 
+# The tests only run on Linux, so a test crate is only built for Linux.
+TEST_PLATFORM = "linux-x64"
+
+
 def native_crates(project: Project) -> list[Path]:
     crates = [project.root / crate for crate in project.crates]
 
@@ -95,6 +99,13 @@ def native_crates(project: Project) -> list[Path]:
         crates.extend(directory / crate for crate in load_project(directory).crates)
 
     return crates
+
+
+# A test crate is built for this repository's own tests only, so it is never read from a submodule or packaged.
+def built_crates(project: Project, target: Platform) -> list[Path]:
+    test_crates = [project.root / crate for crate in project.test_crates] if target.name == TEST_PLATFORM else []
+
+    return [*native_crates(project), *test_crates]
 
 
 def binary_member(names: list[str]) -> str | None:

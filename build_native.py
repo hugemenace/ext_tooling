@@ -29,7 +29,10 @@ import subprocess
 from pathlib import Path
 from lib.exit_codes import SUCCESS, FAILURE
 from lib.project import Project, ProjectError, load_project, run_pre_build
-from lib.native import Platform, binary_member, host_platform, native_crates, platform_named, project_platforms
+from lib.native import (
+    TEST_PLATFORM, Platform, built_crates, binary_member, host_platform, native_crates, platform_named,
+    project_platforms,
+)
 
 
 BESIDE_PYTHON = Path(sys.executable).with_name("maturin.exe" if sys.platform == "win32" else "maturin")
@@ -76,13 +79,17 @@ def extract_binary(wheel: Path, destination: Path) -> Path:
 
 
 def build_matrix(project: Project, only: str | None) -> list[dict[str, str]]:
-    if not native_crates(project):
+    if native_crates(project):
+        platforms = project_platforms(project)
+    elif project.test_crates:
+        platforms = [platform_named(TEST_PLATFORM)]
+    else:
         return []
 
     if only is not None:
         platform_named(only)
 
-    chosen = [target for target in project_platforms(project) if only is None or target.name == only]
+    chosen = [target for target in platforms if only is None or target.name == only]
 
     return [{"platform": target.name, "runner": target.runner, "target": target.rust_target} for target in chosen]
 
@@ -111,7 +118,7 @@ def main() -> int:
             return SUCCESS
 
         target = platform_named(arguments.platform) if arguments.platform else host_platform()
-        crates = native_crates(project)
+        crates = built_crates(project, target)
 
         if not crates:
             print("build_native: no crates listed in ext.toml", file=sys.stderr)

@@ -24,7 +24,7 @@ A repository named `ext_<name>` is checked out or mounted as a folder named `<na
 <add-on>/
 ├── __init__.py               METADATA and the common.registration bootstrap
 ├── blender_manifest.toml
-├── ext.toml                  tooling config: year, crates, platforms, include, pre_build, generated, slangc, override, proprietary
+├── ext.toml                  tooling config: year, crates, library_crates, test_crates, platforms, include, pre_build, generated, slangc, override, proprietary
 ├── README.md                 written from tooling/templates/README.md.template
 ├── AGENTS.md
 ├── CLAUDE.md                 imports AGENTS.md
@@ -354,6 +354,10 @@ Groups reload after the groups before them have registered. That ordering is wha
   - To measure the add-on's coverage, set `EXT_TEST_COVERAGE` to a folder holding the `coverage` package.
 - **Rust tests** run with `cargo test --no-default-features`. Every crate makes pyo3's `extension-module` a default feature (`[features] default = ["extension-module"]`), never a fixed pyo3 feature. When it is on, the test harness can't link against Python.
 - **ABI.** Crates build against `abi3-py311`, which matches Blender 4.5's Python.
+- **The shared crate.** `common/crate` is a library crate for code that several native modules share, such as the prediction analysers. A native module depends on it by path, `../../common/crate`, and its `#[pymodule]` calls `common::register(module)` to add the analysers. `common` lists it under `library_crates` in its `ext.toml`, so the rust check covers it and `sync.py` writes its `rustfmt.toml` and `clippy.toml`. Unlike a crate under `crates`, it is never built on its own, packaged or given a release profile.
+  - **Its version never changes.** Every native module's `Cargo.lock` records it, so a new version would mean updating each one for every release of `common`. The versions check and `release.py` leave it out.
+  - **Its stubs** are in `common/predict_analysers.py`. A native group's `if TYPE_CHECKING:` block imports each name as itself, `from ...common.predict_analysers import ObjectAnalyser as ObjectAnalyser`, so the type checker treats it as the group's own.
+- **Test crates.** A crate under `test_crates` in `ext.toml` is a native module built only for its repository's own tests, such as `common`'s `test_module`, which holds the analysers. `build_native.py` builds it for Linux only, where the tests run, and nothing reads it from a submodule, packages it or stamps its version.
 
 
 ## Compatibility

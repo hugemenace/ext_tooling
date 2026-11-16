@@ -50,6 +50,8 @@ class Project:
     year: int
     crates: tuple[str, ...]
     extension_id: str | None = None
+    library_crates: tuple[str, ...] = ()
+    test_crates: tuple[str, ...] = ()
     extension_type: str | None = None
     platforms: tuple[str, ...] = ()
     include: tuple[str, ...] = ()
@@ -59,6 +61,12 @@ class Project:
     slangc: str | None = None
     override: tuple[str, ...] = ()
     proprietary: bool = False
+
+    # Every crate the repository builds or checks. A library crate is only built as a
+    # dependency of a native module, and a test crate only for the repository's own tests.
+    @property
+    def all_crates(self) -> tuple[str, ...]:
+        return (*self.crates, *self.library_crates, *self.test_crates)
 
     @property
     def is_tooling(self) -> bool:
@@ -110,6 +118,8 @@ def load_project(start: Path | None = None) -> Project:
         tagline=tagline,
         year=_required(config, "year", int),
         crates=_string_tuple(config, "crates"),
+        library_crates=_string_tuple(config, "library_crates"),
+        test_crates=_string_tuple(config, "test_crates"),
         extension_id=_required(manifest, "id", str) if manifest is not None else None,
         extension_type=_optional(manifest, "type", str, ADDON) if manifest is not None else None,
         platforms=_string_tuple(config, "platforms"),

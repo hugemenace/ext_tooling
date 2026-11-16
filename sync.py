@@ -118,8 +118,8 @@ def _copied(project: Project) -> list[Target]:
 def _vscode_settings(project: Project) -> Target:
     settings = json.loads(read_text(CONFIGS_DIRECTORY / VSCODE_SETTINGS))
 
-    if project.crates:
-        settings["rust-analyzer.linkedProjects"] = [f"{crate}/Cargo.toml" for crate in project.crates]
+    if project.all_crates:
+        settings["rust-analyzer.linkedProjects"] = [f"{crate}/Cargo.toml" for crate in project.all_crates]
 
     entries = ",\n".join(f"    {json.dumps(key)}: {json.dumps(value)}" for key, value in settings.items())
 
@@ -137,7 +137,7 @@ def _rust(project: Project) -> list[Target]:
     profile = read_text(RUST_DIRECTORY / "profile.toml")
     rust_targets: list[Target] = []
 
-    for crate in project.crates:
+    for crate in project.all_crates:
         crate_directory = project.root / crate
         cargo = crate_directory / "Cargo.toml"
 
@@ -145,11 +145,15 @@ def _rust(project: Project) -> list[Target]:
             raise ProjectError(f"Crate '{crate}' in ext.toml has no Cargo.toml")
 
         rust_targets.extend(Target(crate_directory / name, read_text(RUST_DIRECTORY / name)) for name in RUST_FILES)
-        rust_targets.append(Target(cargo, with_release_profile(read_text(cargo), profile)))
+
+        # Cargo only reads the release profile of the crate it
+        # builds, never a dependency's, so a library crate has none.
+        if crate not in project.library_crates:
+            rust_targets.append(Target(cargo, with_release_profile(read_text(cargo), profile)))
 
     # rustup reads the toolchain file from the working directory and every folder above it, so the
     # copy at the root covers every crate, and also CI's `rustup` commands, which run from the root.
-    if project.crates:
+    if project.all_crates:
         rust_targets.append(Target(project.root / RUST_TOOLCHAIN, read_text(RUST_DIRECTORY / RUST_TOOLCHAIN)))
 
     return rust_targets

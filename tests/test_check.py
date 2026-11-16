@@ -192,6 +192,16 @@ def test_every_stamped_file_is_a_source(project: Path) -> None:
     assert check_versions(load_project(project)).status == "pass"
 
 
+# Each native module's Cargo.lock records a library crate's version, so the library crate keeps one version for good.
+def test_a_library_crate_carries_no_version(project: Path) -> None:
+    config = (project / "ext.toml").read_text(encoding="utf-8")
+    write_text(project / "ext.toml", config + 'library_crates = ["crate"]\n')
+    write_text(project / "crate" / "Cargo.toml", '[package]\nname = "crate"\nversion = "0.1.0"\n')
+
+    assert "crate/Cargo.toml" not in [name for name, _ in version_sources(load_project(project))]
+    assert check_versions(load_project(project)).status == "pass"
+
+
 def test_a_theme_has_no_metadata_to_check(tmp_path: Path) -> None:
     write_text(tmp_path / "ext.toml", "year = 2026\n")
     write_text(tmp_path / "blender_manifest.toml", MANIFEST + 'type = "theme"\n')

@@ -157,6 +157,32 @@ def test_rust_analyzer_is_linked_to_each_crate_only_with_crates(tmp_path: Path) 
     assert settings(with_crates).endswith(linked)
 
 
+# Cargo only reads the release profile of the crate it builds, so a library crate's Cargo.toml is left as it is.
+def test_a_library_crate_gets_the_rust_configs_and_toolchain_but_no_profile(tmp_path: Path) -> None:
+    root = make_project(
+        tmp_path, config='name = "C"\ntagline = "C"\nyear = 2026\nlibrary_crates = ["crate"]\n', manifest=None,
+    )
+    write_text(root / "crate" / "Cargo.toml", '[package]\nname = "crate"\n')
+    written = {target.path: target.content for target in targets(load_project(root))}
+
+    assert root / "crate" / "rustfmt.toml" in written
+    assert root / "crate" / "clippy.toml" in written
+    assert root / RUST_TOOLCHAIN in written
+    assert root / "crate" / "Cargo.toml" not in written
+    assert written[root / VSCODE_SETTINGS].endswith('"rust-analyzer.linkedProjects": ["crate/Cargo.toml"]\n}\n')
+
+
+def test_a_test_crate_gets_the_release_profile(tmp_path: Path) -> None:
+    root = make_project(
+        tmp_path, config='name = "C"\ntagline = "C"\nyear = 2026\ntest_crates = ["module"]\n', manifest=None,
+    )
+    write_text(root / "module" / "Cargo.toml", '[package]\nname = "module"\n')
+    written = {target.path: target.content for target in targets(load_project(root))}
+
+    assert "[profile.release]" in written[root / "module" / "Cargo.toml"]
+    assert root / RUST_TOOLCHAIN in written
+
+
 def test_license_is_rendered_from_the_project(tmp_path: Path) -> None:
     project = load_project(make_project(tmp_path))
     license_target = next(target for target in targets(project) if target.path.name == "LICENSE")

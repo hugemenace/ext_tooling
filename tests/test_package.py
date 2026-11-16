@@ -30,7 +30,7 @@ from lib.versions import Version, VersionError
 from lib.project import ProjectError, load_project
 from package import Build, PackageError, package, current_build
 from lib.packaging import zip_name, is_included, packaged_init, packaged_manifest
-from lib.native import PLATFORMS, load_binary, binary_member, native_crates, host_platform
+from lib.native import PLATFORMS, built_crates, load_binary, binary_member, native_crates, host_platform
 
 
 LINUX = PLATFORMS["linux-x64"]
@@ -148,6 +148,16 @@ def test_submodule_crates_are_found_through_their_ext_toml(extension: Path) -> N
     assert native_crates(load_project(extension)) == [extension / "native", extension / "predict_pro" / "native"]
 
 
+# A library crate is only built as a dependency of a native module, so it has no binary of its own.
+def test_library_crates_are_never_built_on_their_own(extension: Path) -> None:
+    write_text(extension / ".gitmodules", '[submodule "common"]\n\tpath = common\n\turl = https://x\n')
+    write_text(
+        extension / "common" / "ext.toml", 'name = "C"\ntagline = "C"\nyear = 2025\nlibrary_crates = ["crate"]\n',
+    )
+
+    assert native_crates(load_project(extension)) == [extension / "native"]
+
+
 def test_the_build_matrix_gives_each_platform_its_runner(extension: Path) -> None:
     config = (extension / "ext.toml").read_text(encoding="utf-8")
     write_text(extension / "ext.toml", config + 'platforms = ["linux-x64", "macos-x64"]\n')
@@ -162,6 +172,29 @@ def test_the_build_matrix_gives_each_platform_its_runner(extension: Path) -> Non
 
     with pytest.raises(ProjectError, match="Unknown platform"):
         build_matrix(project, "linux-arm64")
+
+
+# A test crate is only for this repository's tests, which only run on Linux.
+def test_a_test_crate_is_built_only_on_linux_and_never_from_a_submodule(extension: Path) -> None:
+    config = (extension / "ext.toml").read_text(encoding="utf-8")
+    write_text(extension / "ext.toml", config + 'test_crates = ["tests/native"]\n')
+    write_text(extension / ".gitmodules", '[submodule "common"]\n\tpath = common\n\turl = https://x\n')
+    write_text(
+        extension / "common" / "ext.toml", 'name = "C"\ntagline = "C"\nyear = 2025\ntest_crates = ["tests/native"]\n',
+    )
+    project = load_project(extension)
+
+    assert built_crates(project, PLATFORMS["linux-x64"]) == [extension / "native", extension / "tests" / "native"]
+    assert built_crates(project, PLATFORMS["windows-x64"]) == [extension / "native"]
+    assert native_crates(project) == [extension / "native"]
+
+
+def test_a_repository_with_only_test_crates_builds_for_linux(tmp_path: Path) -> None:
+    write_text(tmp_path / "ext.toml", 'name = "C"\ntagline = "C"\nyear = 2025\ntest_crates = ["tests/native"]\n')
+    project = load_project(tmp_path)
+
+    assert [entry["platform"] for entry in build_matrix(project, None)] == ["linux-x64"]
+    assert [entry["platform"] for entry in build_matrix(project, "linux-x64")] == ["linux-x64"]
 
 
 def test_a_project_without_crates_has_nothing_to_build(extension: Path) -> None:
