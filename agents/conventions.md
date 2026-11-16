@@ -318,6 +318,7 @@ Groups reload after the groups before them have registered. That ordering is wha
 - **Data moves as flat numpy arrays**, via `foreach_get` and `foreach_set`. No per-element Python loops on hot paths.
 - **Loading.** `common.native` maps the running OS and CPU to Blender's platform names (`linux-x64`, `windows-x64`, `macos-arm64`, `macos-x64`) and loads `_native-<platform>` from the `native` group's folder, `modules/native/`, which is also the crate. Binaries, `ext.toml`, CI and manifests all use those names.
 - **Polls.** Every operator that needs the native module checks that it is available in `poll`, with a poll message saying why it isn't.
+- **Its state in the preferences.** The General tab starts with `common.ui.draw_native_state`, which shows the binary's version once it loads, or else which features are off and the binary it expected. So the binary exports a `version()` function returning `CARGO_PKG_VERSION`, which `release.py` stamps with the add-on's version.
 - **Typed stubs** for the native module are declared in `modules/native/__init__.py`, under `if TYPE_CHECKING:`. Keep them in step with the Rust API.
 - **Python tests** load the binary with `tooling.lib.native.load_binary(<crate folder>)`, since the add-on's package imports `bpy`. So `tests/` is not a package: `tests/pytest.ini` sets `addopts = --import-mode=importlib` and `pythonpath = ..`, which puts the repository root on the path. Build the native module before running them.
 - **Blender tests** run the add-on in a background Blender, through `tooling/lib/blender_session.py`.
