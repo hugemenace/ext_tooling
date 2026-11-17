@@ -27,8 +27,10 @@ import install_slangc
 
 from pathlib import Path
 from http import HTTPStatus
+from lib import github_releases
 from email.message import Message
-from install_slangc import InstallError, ReleaseAsset, archive_url, release_url, check_version, release_asset
+from install_slangc import InstallError, check_version
+from lib.github_releases import ReleaseAsset, ReleaseError, download_url, release_url, release_asset
 
 
 RELEASE = "https://github.com/shader-slang/slang/releases/download/v2026.18.2"
@@ -36,9 +38,17 @@ ARCHIVE = "slang-2026.18.2-linux-x86_64-glibc-2.28.tar.gz"
 ASSET_URL = "https://api.github.com/repos/shader-slang/slang/releases/assets/2"
 
 
+def archive_url(version: str) -> str:
+    return download_url(install_slangc.REPOSITORY, f"v{version}", ARCHIVE)
+
+
+def slang_release_url(version: str) -> str:
+    return release_url(install_slangc.REPOSITORY, f"v{version}")
+
+
 def test_downloads_come_from_the_versions_release() -> None:
     assert archive_url("2026.18.2") == f"{RELEASE}/{ARCHIVE}"
-    assert release_url("2026.18.2") == "https://api.github.com/repos/shader-slang/slang/releases/tags/v2026.18.2"
+    assert slang_release_url("2026.18.2") == "https://api.github.com/repos/shader-slang/slang/releases/tags/v2026.18.2"
 
 
 def test_the_linux_archives_digest_and_api_address_are_picked_out() -> None:
@@ -49,21 +59,21 @@ def test_the_linux_archives_digest_and_api_address_are_picked_out() -> None:
         ],
     }
 
-    assert release_asset(release, ARCHIVE) == ReleaseAsset("bbb", ASSET_URL)
+    assert release_asset(release, ARCHIVE, "Slang") == ReleaseAsset("bbb", ASSET_URL)
 
-    with pytest.raises(InstallError, match="isn't in Slang's published release"):
-        release_asset(release, "slang-2026.18.2-windows-x86_64.zip")
+    with pytest.raises(ReleaseError, match="isn't in Slang's published release"):
+        release_asset(release, "slang-2026.18.2-windows-x86_64.zip", "Slang")
 
 
 def test_an_asset_without_a_sha256_digest_is_refused() -> None:
     for digest in (None, "sha512:ccc"):
-        with pytest.raises(InstallError, match="no SHA-256 digest"):
-            release_asset({"assets": [{"name": ARCHIVE, "digest": digest, "url": ASSET_URL}]}, ARCHIVE)
+        with pytest.raises(ReleaseError, match="no SHA-256 digest"):
+            release_asset({"assets": [{"name": ARCHIVE, "digest": digest, "url": ASSET_URL}]}, ARCHIVE, "Slang")
 
 
 def test_an_asset_without_an_api_address_is_refused() -> None:
-    with pytest.raises(InstallError, match="no API address"):
-        release_asset({"assets": [{"name": ARCHIVE, "digest": "sha256:bbb"}]}, ARCHIVE)
+    with pytest.raises(ReleaseError, match="no API address"):
+        release_asset({"assets": [{"name": ARCHIVE, "digest": "sha256:bbb"}]}, ARCHIVE, "Slang")
 
 
 def test_only_release_versions_are_accepted() -> None:
@@ -102,10 +112,10 @@ def serve(
         if url in broken:
             raise urllib.error.HTTPError(url, HTTPStatus.GATEWAY_TIMEOUT, "timeout", Message(), None)
 
-        return io.BytesIO(json.dumps(release).encode() if url == release_url("2026.18.2") else content)
+        return io.BytesIO(json.dumps(release).encode() if url == slang_release_url("2026.18.2") else content)
 
-    monkeypatch.setattr(install_slangc, "open_url", fake_open_url)
-    monkeypatch.setenv(install_slangc.TOKEN_VARIABLE, "token")
+    monkeypatch.setattr(github_releases, "open_url", fake_open_url)
+    monkeypatch.setenv(github_releases.TOKEN_VARIABLE, "token")
 
     return requested
 
@@ -116,7 +126,7 @@ def test_the_archive_comes_from_the_release_download(monkeypatch: pytest.MonkeyP
     folder = install_slangc.install("2026.18.2", tmp_path)
 
     assert (folder / "slangc").read_bytes() == b"binary"
-    assert [url for url, _ in requested] == [release_url("2026.18.2"), archive_url("2026.18.2")]
+    assert [url for url, _ in requested] == [slang_release_url("2026.18.2"), archive_url("2026.18.2")]
 
 
 def test_a_failed_release_download_falls_back_to_the_api(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -133,12 +143,12 @@ def test_only_the_release_request_sends_the_token(monkeypatch: pytest.MonkeyPatc
 
     install_slangc.install("2026.18.2", tmp_path)
 
-    assert requested[0] == (release_url("2026.18.2"), {"Authorization": "Bearer token"})
+    assert requested[0] == (slang_release_url("2026.18.2"), {"Authorization": "Bearer token"})
     assert not any(headers and "Authorization" in headers for _, headers in requested[1:])
 
 
 def test_an_archive_from_either_download_is_checked(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     serve(monkeypatch, make_archive(), broken={archive_url("2026.18.2")}, digest="0" * 64)
 
-    with pytest.raises(InstallError, match="doesn't match the digest GitHub publishes"):
+    with pytest.raises(ReleaseError, match="doesn't match the digest GitHub publishes"):
         install_slangc.install("2026.18.2", tmp_path)
