@@ -29,7 +29,7 @@ from dataclasses import dataclass
 
 CONFIG_NAME = "ext.toml"
 MANIFEST_NAME = "blender_manifest.toml"
-# Blender reads an extension's type from its manifest, and an extension without one is an add-on.
+# Blender reads an extension's `type` from its manifest, and treats an extension without one as an `add-on`.
 ADDON = "add-on"
 THEME = "theme"
 TOOLING_DIRECTORY = Path(__file__).resolve().parent.parent

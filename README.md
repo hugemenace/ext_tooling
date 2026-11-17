@@ -2,13 +2,13 @@
 
 Shared formatting, checks and release tooling for Huge Menace's Blender extensions
 
-Every Huge Menace extension repository mounts this one as its `tooling/` submodule. It keeps the add-ons and the code they share on one code style, one set of checks and one release process. Its scripts are for developers. Nothing in it ships inside an extension.
+Every Huge Menace extension repository mounts this one as its `tooling/` submodule. It keeps the extensions and the code they share on one code style, one set of checks and one release process. Its scripts are for developers. Nothing in it ships inside an extension.
 
 ## Features
 
 - **Formatting:** `format.py` applies the shared code style: import order, blank lines, banner headers, wrapping long lines at their brackets, comment wrapping, line length and quotes. It formats Rust with rustfmt, and wraps the comments in Rust, Slang, TOML, YAML, TypeScript, JavaScript and JSONC the same way as in Python.
-- **Checks:** `check.py` runs ruff, basedpyright in strict mode, pytest, Rust's fmt, clippy and tests, a version check, and a smoke test in both the minimum and the latest Blender.
-- **Smoke test:** each zip is installed into a throwaway Blender profile. An add-on is enabled and disabled twice, and its preferences must survive a restart. A theme is applied, and must become the current theme.
+- **Checks:** `check.py` runs ruff, basedpyright in strict mode, pytest, Rust's fmt, clippy, tests and advisory audit, a version check, and a smoke test in both the minimum and the latest Blender. It also notes a submodule that is behind its latest release.
+- **Smoke test:** each zip is installed into a throwaway Blender profile. An extension with code is enabled and disabled twice, and its preferences must survive a restart. A theme is applied, and must become the current theme.
 - **Native modules:** `build_native.py` builds Rust crates with maturin for each of Blender's platforms.
 - **Packaging:** `package.py` builds one zip per platform and validates each with Blender.
 - **Releases:** `release.py` works out the version from conventional commits, writes the user-facing changelog, stamps every version number, then commits and tags.
@@ -24,7 +24,7 @@ Every Huge Menace extension repository mounts this one as its `tooling/` submodu
 
 ## Using It
 
-The repositories that use it are [ext_relay](https://github.com/hugemenace/ext_relay), [ext_select_pro](https://github.com/hugemenace/ext_select_pro), [ext_uven](https://github.com/hugemenace/ext_uven) and [ext_common](https://github.com/hugemenace/ext_common).
+Every repository behind [Huge Menace's extensions](https://extensions.hugemenace.co) uses it: each extension, [ext_common](https://github.com/hugemenace/ext_common), and the web repositories that build the extension site and run the usage stats service.
 
 ### Adding It to a Repository
 
@@ -40,8 +40,10 @@ The repositories that use it are [ext_relay](https://github.com/hugemenace/ext_r
    |---|---|
    | `year` | The year the project started, for the copyright lines |
    | `crates` | Folders holding a Rust crate to build as the native module |
+   | `library_crates` | Folders holding a Rust crate that native modules depend on by path, such as `ext_common`'s `crate`. It is checked, but never built on its own or packaged |
+   | `test_crates` | Folders holding a native module built only for this repository's own tests, on Linux |
    | `platforms` | The Blender platforms to build for, such as `linux-x64` and `windows-x64`. Leave it out for an extension with no native module |
-   | `include` | Patterns for the tracked files that go in the extension zip. They must cover `blender_manifest.toml`, and `__init__.py` in an add-on. Files in any `tooling`, `tests` or `__pycache__` folder are always left out |
+   | `include` | Patterns for the tracked files that go in the extension zip. They must cover `blender_manifest.toml`, and `__init__.py` in an extension with code. Files in any `tooling`, `tests` or `__pycache__` folder are always left out |
    | `pre_build` | A Python script to run before each native build, and before each package if `generated` is set |
    | `generated` | A table of the untracked files `pre_build` writes that go in the extension zip. Each key is the file's name in the zip, and its value is the path `pre_build` writes, such as `"inky.xml" = "dist/inky.xml"` |
    | `blender_tests` | `true` when the tests run Blender, so CI installs it. Extensions and this repository always get it |

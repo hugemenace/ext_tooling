@@ -364,9 +364,10 @@ CLASS_ATTRIBUTES = (
 )
 
 
-# The snapshot holds what a user or a saved file can see: class names and their placement, every property's identifier,
-# type, default and items, the preferences, and the add-on's handlers. Only the add-on knows which Blender types it adds
-# properties to and which menus it appends to, so its tests add those with `struct_properties` and `appended_draws`.
+# The snapshot holds what a user or a saved file can see: class names and their placement, every
+# property's identifier, type, default and items, the preferences, and the extension's handlers.
+# Blender does not record which Blender types an extension adds properties to or which menus it
+# appends to, so its tests add those with `struct_properties` and `appended_draws`.
 def registration_snapshot() -> dict[str, Any]:
     classes: dict[str, Any] = {}
 
@@ -398,7 +399,7 @@ def registration_snapshot() -> dict[str, Any]:
     return _without_version(snapshot, f"v{_version()}")
 
 
-# Menu titles and other labels can name the add-on's version, which changes with every release.
+# Menu titles and other labels can name the extension's version, which changes with every release.
 # The version is recorded as `v<version>`, so that a release does not change the snapshot.
 def _without_version(value: Any, version: str) -> Any:
     if isinstance(value, str):
@@ -413,7 +414,7 @@ def _without_version(value: Any, version: str) -> Any:
     return value
 
 
-# An add-on built on `common` has `METADATA`, which also holds a prerelease's
+# An extension built on `common` has `METADATA`, which also holds a prerelease's
 # rev number. Any other extension has only the version in its manifest.
 def _version() -> str:
     module = sys.modules[_module]
@@ -438,8 +439,8 @@ def _class_rna(cls: type) -> Any:
     return getattr(cls, "bl_rna")
 
 
-# Only the properties the add-on defines. Those of the base struct, such
-# as `Panel` or `PropertyGroup`, are Blender's own and are left out.
+# Only the properties the extension defines. Those of the base struct,
+# such as `Panel` or `PropertyGroup`, are Blender's own and are left out.
 def struct_properties(rna: Any) -> dict[str, Any]:
     return _struct_properties(rna, set())
 
@@ -448,7 +449,7 @@ def appended_draws(menu: Any) -> list[str]:
     return [_qualified_name(draw) for draw in menu._dyn_ui_initialize() if draw.__module__.startswith(_module)]
 
 
-# The name is relative to the add-on's package, so a function in its root module has no module in front.
+# The name is relative to the extension's package, so a function in its root module has no module in front.
 def _qualified_name(function: Any) -> str:
     relative = function.__module__.removeprefix(_module).removeprefix(".")
 
@@ -742,7 +743,7 @@ class _Namespace:
         self.__dict__.update(values)
 
 
-# Blender's UI classes cannot be created from Python, so a plain class is made with the same methods. Every add-on
+# Blender's UI classes cannot be created from Python, so a plain class is made with the same methods. Every extension
 # class it inherits from is copied as well, so the copy keeps the same hierarchy, and `super()` still works in it.
 def plain_class(cls: type) -> Any:
     return _plain_copy(cls, {})
@@ -825,8 +826,8 @@ def _operator_defaults(cls: type) -> dict[str, Any]:
     return defaults
 
 
-# The entries the add-on appends to Blender's menus in `appended_to`, and every preferences tab, are drawn as
-# well as its panels and menus. Menus have no editor of their own, so they are drawn as if in `menu_editor`.
+# The entries the extension appends to Blender's menus in `appended_to`, and every preferences tab, are drawn
+# as well as its panels and menus. Menus have no editor of their own, so they are drawn as if in `menu_editor`.
 def draw_everything(menu_editor: str = "VIEW_3D", appended_to: Sequence[Any] = ()) -> dict[str, Any]:
     problems: list[str] = []
     drawn: dict[str, Any] = {}
@@ -913,7 +914,7 @@ class _PreferencesProxy:
         return getattr(self._preferences, name)
 
 
-# The add-ons' modal operators add a timer that fires this often, and the driver waits as long between timer events.
+# The extensions' modal operators add a timer that fires this often, and the driver waits as long between timer events.
 TIMER_STEP = 1.0 / 30.0
 
 # How long the driver waits for a modal operator to finish.
@@ -1127,18 +1128,18 @@ def _draw_handlers() -> Generator[dict[Any, tuple[Callable[..., Any], tuple[Any,
                 space.draw_handler_remove(handle, region)
 
 
-# Background Blender has no GPU, so every `gpu` call raises, and `blf.draw` crashes Blender.
-# While this runs, the add-on's modules use recorders instead of `gpu`, `gpu_extras` and `blf`,
-# and the list it gives holds each call made to them, with its arguments. Other `blf` calls, such
-# as `blf.dimensions`, work without a GPU, so they are still made and their results are returned.
+# Background Blender has no GPU, so every `gpu` call raises, and `blf.draw` crashes Blender. While
+# this runs, the extension's modules use recorders instead of `gpu`, `gpu_extras` and `blf`, and
+# the list it gives holds each call made to them, with its arguments. Other `blf` calls, such as
+# `blf.dimensions`, work without a GPU, so they are still made and their results are returned.
 @contextmanager
 def recorded_drawing() -> Generator[list[list[Any]]]:
     calls: list[list[Any]] = []
     replaced: list[tuple[dict[str, Any], str, Any]] = []
     modules = [module for name, module in list(sys.modules.items()) if name.startswith(_module)]
 
-    # If a cached function makes a shader while drawing is recorded, the cached shader
-    # is a recorder, so the add-on's caches are cleared before recording and after it.
+    # If a cached function makes a shader while drawing is recorded, the cached shader is
+    # a recorder, so the extension's caches are cleared before recording and after it.
     _clear_caches(modules)
 
     for module in modules:

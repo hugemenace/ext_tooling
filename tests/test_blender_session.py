@@ -385,7 +385,7 @@ def test_the_snapshot_lists_what_the_add_on_registers(extension: Path, tmp_path:
     results = run(session, SCRIPT, tmp_path).results
     snapshot = results["snapshot"]
 
-    # Blender does not list add-on preferences in `bpy.types`, so they are in the snapshot's `preferences` only.
+    # Blender does not list extension preferences in `bpy.types`, so they are in the snapshot's `preferences` only.
     assert sorted(snapshot["classes"]) == [
         "DEMO_MT_menu",
         "OBJECT_OT_demo_fail",

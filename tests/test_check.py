@@ -332,7 +332,7 @@ def test_smoke_reports_a_failing_register(tmp_path: Path) -> None:
     result = smoke_test(BLENDER, build_addon(tmp_path, BROKEN), "demo")
 
     assert len(result.problems) == 1
-    assert result.problems[0].startswith("Enabling the add-on failed:")
+    assert result.problems[0].startswith("Enabling the extension failed:")
     assert "register exploded" in result.problems[0]
 
 
@@ -342,7 +342,7 @@ def test_smoke_reports_what_enabling_prints(tmp_path: Path) -> None:
     result = smoke_test(BLENDER, build_addon(tmp_path, UNRESOLVED), "demo")
 
     assert len(result.problems) == 1
-    assert result.problems[0].startswith("Enabling the add-on printed to Blender's output:")
+    assert result.problems[0].startswith("Enabling the extension printed to Blender's output:")
     assert "name 'Timer' is not defined" in result.problems[0]
 
 
@@ -351,7 +351,7 @@ def test_smoke_reports_what_disabling_prints(tmp_path: Path) -> None:
     assert BLENDER is not None
     result = smoke_test(BLENDER, build_addon(tmp_path, CHATTY), "demo")
 
-    assert result.problems == ("Disabling the add-on printed to Blender's output:\nunregistered",)
+    assert result.problems == ("Disabling the extension printed to Blender's output:\nunregistered",)
 
 
 def test_the_checks_that_use_the_gpu_run_one_at_a_time(monkeypatch: pytest.MonkeyPatch) -> None:

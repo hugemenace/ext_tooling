@@ -55,7 +55,7 @@ def _run_sessions(blender: str, profile: Profile, module: str) -> SmokeResult:
     result: dict[str, object] = {}
 
     for mode in ("change", "verify"):
-        # The second session reads preferences only from the add-on's own
+        # The second session reads preferences only from the extension's own
         # file, so Blender's preferences file is removed before each session.
         (profile.folder / "config" / "userpref.blend").unlink(missing_ok=True)
         arguments = ["--background", "--factory-startup", "--python-exit-code", "1", "--python", str(SCRIPT)]

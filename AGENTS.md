@@ -14,9 +14,9 @@ ext_tooling/
 ├── <command>.py                  one script per command, a thin CLI over lib/
 ├── lib/                          the logic the commands share
 │   ├── formatting/               one module per format.py step
-│   ├── smoke_blender.py          runs inside Blender, for an add-on's smoke test
+│   ├── smoke_blender.py          runs inside Blender, for the smoke test of an extension with code
 │   ├── smoke_theme_blender.py    runs inside Blender, for a theme's smoke test
-│   ├── blender_session.py        installs an add-on's working tree and runs test scripts in Blender, for pytest
+│   ├── blender_session.py        installs an extension's working tree and runs test scripts in Blender, for pytest
 │   └── blender_scenes.py         runs inside Blender, the helpers those test scripts use
 ├── configs/                      files sync.py copies as they are; configs/rust/ holds the crates' configs, and
 │                                 cargo-about's config and template, which packaging reads in place

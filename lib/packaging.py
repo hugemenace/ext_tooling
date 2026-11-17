@@ -70,7 +70,7 @@ def packaged_manifest(manifest: str, version: Version, platforms: list[Platform]
     return manifest[:match.end()] + line + manifest[match.end():]
 
 
-# An add-on made before formal releases existed has no `formal_release` in its `METADATA`. Only a formal
+# An extension made before formal releases existed has no `formal_release` in its `METADATA`. Only a formal
 # release needs the key, so any other build does not require it, and sets it to `False` if it is there.
 def packaged_init(init: str, version: Version, commit_hash: str, rev: int | None, formal_release: bool = False) -> str:
     init = stamp_metadata(init, version)

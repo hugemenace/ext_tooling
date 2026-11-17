@@ -18,10 +18,10 @@ This file lives in `ext_tooling` and reaches the other repositories as the `tool
 
 ## Repository Layout
 
-A repository named `ext_<name>` is checked out or mounted as a folder named `<name>`. The add-on packages are therefore `relay`, `uven` and `select_pro`, and imports never mention `ext_`.
+A repository named `ext_<name>` is checked out or mounted as a folder named `<name>`. An extension's package is therefore named after its ID, such as `relay`, and imports never mention `ext_`.
 
 ```
-<add-on>/
+<extension>/
 ├── __init__.py               METADATA and the common.registration bootstrap
 ├── blender_manifest.toml
 ├── ext.toml                  tooling config: year, crates, library_crates, test_crates, platforms, include, pre_build, generated, blender_tests, slangc, override, proprietary. Any other key is an error
@@ -30,13 +30,13 @@ A repository named `ext_<name>` is checked out or mounted as a folder named `<na
 ├── CLAUDE.md                 imports AGENTS.md
 ├── CHANGELOG.md              user-facing, shipped in the extension zip
 ├── modules/<group>/…         feature groups
-│   └── native/               the native group: Rust crate and typed stubs (add-ons with a native module)
+│   └── native/               the native group: Rust crate and typed stubs (extensions with a native module)
 ├── tests/                    pytest, never shipped
 ├── common/                   ← ext_common (submodule)
 └── tooling/                  ← ext_tooling (submodule, never shipped)
 ```
 
-**Submodules are owned by their own repositories.** Don't edit `common/` or `tooling/` from inside an add-on. Make the change in that repository, tag a release there, then move the add-on's submodule to the new tag:
+**Submodules are owned by their own repositories.** Don't edit `common/` or `tooling/` from inside an extension. Make the change in that repository, tag a release there, then move the extension's submodule to the new tag:
 
 ```
 git -C tooling fetch origin tag v1.2.0
@@ -48,12 +48,12 @@ Fetch the one tag you need. `ext_tooling`'s major version tag (`v1`) moves with 
 
 Stage the move before running `bootstrap.py`. It runs `git submodule update`, which checks out the commit the index records, so an unstaged move is undone.
 
-**`common` is vendored, not installed.** Each add-on carries its own copy, so `common`:
+**`common` is vendored, not installed.** Each extension carries its own copy, so `common`:
 
 - uses relative imports only, and never assumes its own top-level name;
 - registers no Blender class with a fixed idname;
-- takes anything that differs between add-ons, such as a name, prefix or URL, from the `Host` record the add-on passes in at bootstrap;
-- keeps constants that are shared across every add-on, such as the usage stats service's address, in itself, so each has one source.
+- takes anything that differs between extensions, such as a name, prefix or URL, from the `Host` record the extension passes in at bootstrap;
+- keeps constants that are shared across every extension, such as the usage stats service's address, in itself, so each has one source.
 
 
 ## Commands
@@ -91,8 +91,8 @@ Run these from the repository root. In `ext_tooling` itself the scripts are at t
 
 **Smoke test.** It installs the zip `package.py` would build for this machine into a throwaway Blender profile, so `git add` new files and build the native module first.
 
-- **Registration.** It enables and disables the add-on twice. Each disable must leave nothing behind: no registered class, handler, add-on keymap item, or property on a Blender type.
-- **Preferences.** It changes every preference not marked `SKIP_SAVE`, then restarts Blender with no stored preferences. Every value must come back from the add-on's own preference file.
+- **Registration.** It enables and disables the extension twice. Each disable must leave nothing behind: no registered class, handler, extension keymap item, or property on a Blender type.
+- **Preferences.** It changes every preference not marked `SKIP_SAVE`, then restarts Blender with no stored preferences. Every value must come back from the extension's own preference file.
 - **Themes.** A theme has no registration or preferences. Instead, its theme file is applied the way Blender's extension system applies an installed theme, and must become the current theme.
 
 Run `format.py` and basedpyright over any file you touch before handing work back.
@@ -212,7 +212,7 @@ Ignore rules for one repository go in a `.gitignore` inside the folder they appl
 - **Private methods** start with `_`.
   - Blender's own callbacks keep their names: `poll`, `invoke`, `execute`, `modal`, `draw`, `register` and `unregister`.
   - Every other method that is only called from inside its class hierarchy is private, including hooks a base class calls on its subclasses (`_on_invoke`).
-- **Blender names.** `<prefix>` is the extension ID: `relay`, `uven` or `select_pro`. `<PREFIX>` and `<Prefix>` are the same in upper case and PascalCase: `SELECT_PRO`, `SelectPro`.
+- **Blender names.** `<prefix>` is the extension ID, such as `relay` or `select_pro`. `<PREFIX>` and `<Prefix>` are the same in upper case and PascalCase: `SELECT_PRO`, `SelectPro`.
 
   | Thing | Pattern | Example |
   |---|---|---|
@@ -222,7 +222,7 @@ Ignore rules for one repository go in a `.gitignore` inside the folder they appl
   | Panel class and idname | `<SPACE>_PT_<prefix>_<name>` | `IMAGE_PT_uven_pack` |
   | UIList class | `<SPACE>_UL_<prefix>_<name>` | `VIEW3D_UL_uven_bake_groups` |
   | PropertyGroup | `<Prefix><Name>` | `UvenBakeSet` |
-  | Add-on preferences class | `<Prefix>Preferences` | `RelayPreferences` |
+  | Extension preferences class | `<Prefix>Preferences` | `RelayPreferences` |
   | Root property on a Blender type | `<type>.<prefix>`, one per type, holding everything else | `scene.uven.bake_set` |
   | Custom ID property | `<prefix>_<name>` | `relay_asset`, `uven_uv_state` |
   | Mesh attribute | `<prefix>_<name>` | `uven_stack` |
@@ -245,7 +245,7 @@ Ignore rules for one repository go in a `.gitignore` inside the folder they appl
 - **Optional values.** The stubs type many context members as optional.
   - Where Blender guarantees a value, narrow it with `assert value is not None`: `self.layout` in `draw`, or `context.scene` in an operator.
   - Where it can really be missing, such as `context.active_object`, check it in `poll` or with an `if`.
-- **Registered properties** such as `scene.uven` and the add-on preferences are unknown to the stubs. Read them through a typed accessor function, as Relay's `theme_color()` in its `preferences` group does, never by attribute access on the Blender type.
+- **Registered properties** such as `scene.uven` and the extension's preferences are unknown to the stubs. Read them through a typed accessor function, as Relay's `theme_color()` in its `preferences` group does, never by attribute access on the Blender type.
 - No docstrings or docblocks on functions, classes or methods. Strings Blender shows to users, such as `bl_description`, aren't docstrings and are fine.
 - **Comments are rare.** Write one only for a reason the code can't express, such as:
   - a Blender API quirk;
@@ -256,7 +256,7 @@ Ignore rules for one repository go in a `.gitignore` inside the folder they appl
 - **No references to internal working files.** Comments and docs never cite plans, tasks, spikes or task IDs. State the reason directly.
 
 
-## Architecture Shared by Every Add-on
+## Architecture Shared by Every Extension
 
 ### Modules and Groups
 
@@ -277,7 +277,7 @@ Registration is automatic, through `common.registration`. Nothing keeps a hand-w
   Neither needs an edit anywhere else. A group is a coherent family, so don't make a "misc" group. Something with no home means a new group is due.
 - **A base class shared by one group** lives in a `shared*.py` module in that group, not in `core`.
 
-**The `ORDER` scale** is the same in every add-on:
+**The `ORDER` scale** is the same in every extension:
 
 | ORDER | Group |
 |---|---|
@@ -296,16 +296,16 @@ A group's modules load after the groups before it have registered. That ordering
 ### Where Things Go
 
 - **Constants** that more than one module uses belong in `config`, not in whichever module needed them first.
-- **Reusable behaviour** belongs in `common` when it's generic, and in the add-on's `lib` when it's tied to the add-on's own features. Operators should read as orchestration of those functions, not as copies of them.
-  - `common` is the add-ons' standard library: poll checks, maths, geometry and the like go there even while only one add-on uses them, since others may later.
-  - Only code that plainly belongs to one add-on, such as Relay's utilities, stays in its `lib`.
+- **Reusable behaviour** belongs in `common` when it's generic, and in the extension's `lib` when it's tied to the extension's own features. Operators should read as orchestration of those functions, not as copies of them.
+  - `common` is the extensions' standard library: poll checks, maths, geometry and the like go there even while only one extension uses them, since others may later.
+  - Only code that plainly belongs to one extension, such as Relay's utilities, stays in its `lib`.
 - **One vocabulary per concept, defined in one place.** Don't build a parallel table of labels, icons or values for something that already has one.
 - **Polls** return `poll_with_message(cls, context, *BUNDLE, extra_check)` from `common.polling`. That reports the first failing check's message.
   - A bundle is a named tuple of checks, such as `SELECTED_MESHES`.
-  - Bundles any add-on could use live in `common.polling`. Bundles specific to one add-on live in its `lib/polling.py`.
+  - Bundles any extension could use live in `common.polling`. Bundles specific to one extension live in its `lib/polling.py`.
   - Don't spell out a bundle's checks inline, and don't hand-write `poll_message_set` chains.
 - **Errors shown to users** go through `common.errors`.
-- **Keymaps** are a declarative binding table registered through `common.keymaps` in `postload`. Never edit or remove keymap items the add-on didn't create.
+- **Keymaps** are a declarative binding table registered through `common.keymaps` in `postload`. Never edit or remove keymap items the extension didn't create.
 
 ### Preferences
 
@@ -315,7 +315,7 @@ A group's modules load after the groups before it have registered. That ordering
 - **The preference store** saves every preference property to `<config folder>/<id>_preferences.json`, and restores it on registration, so settings survive reinstalls and a change of install source.
   - Don't write save or load hooks for individual properties.
   - Mark properties that shouldn't persist with `options={'SKIP_SAVE'}`. That covers internal flags, and UI state such as the selected preferences tab, which `common.ui.tab_property` already marks.
-- **Collections** aren't handled by the store. An add-on that needs one saves it in its own section of the same file.
+- **Collections** aren't handled by the store. An extension that needs one saves it in its own section of the same file.
 
 ### Native Modules
 
@@ -323,10 +323,10 @@ A group's modules load after the groups before it have registered. That ordering
 - **Data moves as flat numpy arrays**, via `foreach_get` and `foreach_set`. No per-element Python loops on hot paths.
 - **Loading.** `common.native` maps the running OS and CPU to Blender's platform names (`linux-x64`, `windows-x64`, `macos-arm64`, `macos-x64`) and loads `_native-<platform>` from the `native` group's folder, `modules/native/`, which is also the crate. Binaries, `ext.toml`, CI and manifests all use those names.
 - **Polls.** Every operator that needs the native module checks that it is available in `poll`, with a poll message saying why it isn't.
-- **Its state in the preferences.** The General tab starts with `common.ui.draw_native_state`, which shows the binary's version once it loads, or else which features are off and the binary it expected. So the binary exports a `version()` function returning `CARGO_PKG_VERSION`, which `release.py` stamps with the add-on's version.
+- **Its state in the preferences.** The General tab starts with `common.ui.draw_native_state`, which shows the binary's version once it loads, or else which features are off and the binary it expected. So the binary exports a `version()` function returning `CARGO_PKG_VERSION`, which `release.py` stamps with the extension's version.
 - **Typed stubs** for the native module are declared in `modules/native/__init__.py`, under `if TYPE_CHECKING:`. Keep them in step with the Rust API.
-- **Python tests** load the binary with `tooling.lib.native.load_binary(<crate folder>)`, since the add-on's package imports `bpy`. So `tests/` is not a package: `tests/pytest.ini` sets `addopts = --import-mode=importlib` and `pythonpath = ..`, which puts the repository root on the path. Build the native module before running them.
-- **Blender tests** run the add-on in a background Blender, through `tooling/lib/blender_session.py`.
+- **Python tests** load the binary with `tooling.lib.native.load_binary(<crate folder>)`, since the extension's package imports `bpy`. So `tests/` is not a package: `tests/pytest.ini` sets `addopts = --import-mode=importlib` and `pythonpath = ..`, which puts the repository root on the path. Build the native module before running them.
+- **Blender tests** run the extension in a background Blender, through `tooling/lib/blender_session.py`.
   - `install(root, blender, folder, helpers)` zips the working tree as `package.py` would, with this machine's native module, and installs it into a throwaway profile. It runs once per Blender, in a session fixture in `tests/conftest.py`:
 
     ```python
@@ -344,12 +344,13 @@ A group's modules load after the groups before it have registered. That ordering
         return install(ROOT, os.environ[variable], tmp_path_factory.mktemp(variable.lower()), HELPERS)
     ```
 
-  - `run(session, script, folder, config_files)` runs a script with the add-on enabled. The script has `tooling/lib/blender_scenes.py` imported as `scenes`, and each of the add-on's `helpers` imported by its file name. It returns what the script passed to `scenes.record`, and the errors the operators it called reported.
-  - **Every run starts from the default preferences.** `run` empties the profile's config folder first, because the add-on saves its preferences there and would load them in the next run. To test a saved file, such as an earlier version's preferences, pass it in `config_files`, keyed by file name.
-  - `scenes` calls operators, reads poll messages, snapshots what the add-on registers, draws every panel, menu and preferences tab into a recorder that checks the names they use, records what one panel or menu draws with `scenes.record_draw` for a snapshot, and drives modal operators.
+  - `run(session, script, folder, config_files)` runs a script with the extension enabled. The script has `tooling/lib/blender_scenes.py` imported as `scenes`, and each of the extension's `helpers` imported by its file name. It returns what the script passed to `scenes.record`, and the errors the operators it called reported.
+  - **Every run starts from the default preferences.** `run` empties the profile's config folder first, because the extension saves its preferences there and would load them in the next run. To test a saved file, such as an earlier version's preferences, pass it in `config_files`, keyed by file name.
+  - `scenes` calls operators, reads poll messages, snapshots what the extension registers, draws every panel, menu and preferences tab into a recorder that checks the names they use, records what one panel or menu draws with `scenes.record_draw` for a snapshot, and drives modal operators.
     - `scenes.view_3d()` and `scenes.uv_editor()` run the operators called inside them in that editor, for operators that read the area, space or region.
     - `scenes.OperatorCalls` replaces a module's `bpy`, so that the operators it calls are checked for existence and properties instead of run.
-  - **Helpers** that only one add-on needs, such as building its test meshes, go in its own helper module. The shared base config puts `tooling/lib` on the type checker's path, so the helper module can `import blender_scenes as scenes`.
+    - `scenes.sweep_operators(skipped)` calls every operator the extension registers, with its default properties, in a dozen scenes from an empty scene to pose mode, wherever its poll passes. It returns each exception an operator let escape, with its scene. Every extension runs it as a Blender test that expects none, so an operator run from a script reports a message instead of raising. `skipped` names operators that must not run, such as one that opens a web page.
+  - **Helpers** that only one extension needs, such as building its test meshes, go in its own helper module. The shared base config puts `tooling/lib` on the type checker's path, so the helper module can `import blender_scenes as scenes`.
   - **Snapshots.** `snapshot(path, value)` returns the JSON saved at `path`, for the test to compare with `value`. Set `EXT_UPDATE_SNAPSHOTS` to rewrite the snapshots from the run, after a change to what they hold was made on purpose.
   - **Background Blender has no events and no GPU, and never draws.** An operator called with `INVOKE_DEFAULT` runs `execute`, not `invoke`. To test `invoke` and `modal`, drive a plain copy of the operator, which keeps its class hierarchy and starts with its properties' defaults:
     - `scenes.drive_modal` sends timer events until the operator finishes, for an operator that runs on a timer.
@@ -357,7 +358,7 @@ A group's modules load after the groups before it have registered. That ordering
     - With `draw=True`, `drive_events` calls the operator's draw handlers after each event, inside `scenes.recorded_drawing`. That records each `gpu`, `gpu_extras` and `blf` call instead of making it. It also counts any draw handler the operator leaves behind.
   - **GPU resources are made in draw callbacks only.** Every `gpu` call raises in background Blender, and `blf.draw` crashes it, but background Blender never calls a draw handler. So an operator builds its shaders and batches when it draws, never in `invoke` or `modal`, and caches a shader it reuses, as `common.drawing` does.
   - What an operator looks like on screen still needs checking by hand.
-  - To measure the add-on's coverage, set `EXT_TEST_COVERAGE` to a folder holding the `coverage` package.
+  - To measure the extension's coverage, set `EXT_TEST_COVERAGE` to a folder holding the `coverage` package.
 - **Rust tests** run with `cargo test --no-default-features`. Every crate makes pyo3's `extension-module` a default feature (`[features] default = ["extension-module"]`), never a fixed pyo3 feature. When it is on, the test harness can't link against Python.
 - **ABI.** Crates build against `abi3-py311`, which matches Blender 4.5's Python.
 - **The shared crate.** `common/crate` is a library crate for code that several native modules share, such as the prediction analysers. A native module depends on it by path, `../../common/crate`, and its `#[pymodule]` calls `common::register(module)` to add the analysers. `common` lists it under `library_crates` in its `ext.toml`, so the rust check covers it and `sync.py` writes its `rustfmt.toml` and `clippy.toml`. Unlike a crate under `crates`, it is never built on its own, packaged or given a release profile.
@@ -373,7 +374,7 @@ Users update in place, so a name is permanent once it has been released. That co
 - operator, menu and panel idnames, which user keymaps and Quick Favourites refer to;
 - preference property names and enum items;
 - properties on Blender types, mesh attributes and node group names, which live in users' `.blend` files;
-- config and data filenames (`<id>_preferences.json`, `<id>_version.json`, and any others an add-on writes).
+- config and data filenames (`<id>_preferences.json`, `<id>_version.json`, and any others an extension writes).
 
 **Never rename a released name.** If one ever has to change, it needs:
 
@@ -420,14 +421,14 @@ If a user would notice the change, it isn't `chore`.
 - Each native module is loaded on the runner that built it, and its `version()` is called, so a binary that does not link or initialise is never published. The `macos-x64` binary is cross-compiled on an Apple Silicon runner, whose Python cannot load it, so it is only built.
 - The checks run with a read-only token. The release is published by a separate job that checks out nothing and runs no code from the repository or its packages.
 - Opening or editing a pull request checks that its title is a conventional commit, since the title becomes the commit message when it is squash merged.
-- Pushing a `vX.Y.Z` tag builds every platform in `ext.toml`, runs the checks, packages and validates the zips, and publishes the GitHub release with that version's changelog section as its notes. A stable extension release is packaged with `--formal-release`, which marks it in `METADATA` so its usage stats go to the production service. Every other build sends them to staging. The release also carries `allowlist.json`, then triggers the extension repository's rebuild and the usage stats service's deploy. A theme has no `METADATA` and registers nothing, so its release only triggers the extension repository's rebuild.
-- A prerelease is started by hand: run the CI workflow with a version and a rev number. It publishes `vX.Y.Z-revN` as a GitHub prerelease, never to the extension repository. An add-on's prerelease also carries `allowlist.json`, and triggers the usage stats service's staging deploy.
+- Pushing a `vX.Y.Z` tag builds every platform in `ext.toml`, runs the checks, packages and validates the zips, and publishes the GitHub release with that version's changelog section as its notes. Each zip with a native module holds `THIRD_PARTY_LICENSES.txt`, the licences of the crates linked into its binary, which cargo-about writes. A crate under a licence that `configs/rust/about.toml` does not accept stops the package. A stable extension release is packaged with `--formal-release`, which marks it in `METADATA` so its usage stats go to the production service. Every other build sends them to staging. The release also carries `allowlist.json`, then triggers the extension repository's rebuild and the usage stats service's deploy. A theme has no `METADATA` and registers nothing, so its release only triggers the extension repository's rebuild.
+- A prerelease is started by hand: run the CI workflow with a version and a rev number. It publishes `vX.Y.Z-revN` as a GitHub prerelease, never to the extension repository. An extension's prerelease also carries `allowlist.json`, and triggers the usage stats service's staging deploy.
 - Every action a workflow uses is pinned to a full commit SHA, with its version in a comment, because a tag can be moved to other code. Pin a release that is at least 7 days old.
 
 
 ## READMEs and Agent Files
 
-- **README.** Every repository's `README.md` is written by hand from `tooling/templates/README.md.template`. It keeps the template's sections, in the template's order, with its headings. The template's comments say what each section covers, and which sections only add-ons have.
+- **README.** Every repository's `README.md` is written by hand from `tooling/templates/README.md.template`. It keeps the template's sections, in the template's order, with its headings. The template's comments say what each section covers, and which sections only extensions have.
 - **`AGENTS.md`** covers only what is specific to its repository: its architecture, its rules, and how to build and test it. Anything true of every repository belongs here instead.
   - It names `tooling/agents/conventions.md` in plain text, for agents that don't follow imports, and imports it with `@tooling/agents/conventions.md`.
 - **`CLAUDE.md`** holds one line, `@AGENTS.md`, so that Claude Code reads `AGENTS.md` and, through it, these conventions.

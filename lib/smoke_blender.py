@@ -109,7 +109,7 @@ def _verify_run(module: str, expected: Path, problems: list[str]) -> int:
     preferences = _preferences(module)
 
     if saved["values"] is not None and preferences is None:
-        problems.append("The add-on's preferences disappeared after a restart")
+        problems.append("The extension's preferences disappeared after a restart")
     elif saved["values"] is not None and preferences is not None:
         problems.extend(_differences(saved["values"], _snapshot(preferences), "preferences"))
 
@@ -129,14 +129,14 @@ def _enable(module: str) -> None:
     output = _captured(enable)
 
     if errors:
-        raise SmokeError(f"Enabling the add-on failed:\n{_traceback(errors[0])}")
+        raise SmokeError(f"Enabling the extension failed:\n{_traceback(errors[0])}")
 
     if module not in _addons():
         printed = f"Blender printed:\n{output}" if output else "Blender printed nothing"
-        raise SmokeError(f"Enabling the add-on failed without an error. {printed}")
+        raise SmokeError(f"Enabling the extension failed without an error. {printed}")
 
     if output:
-        raise SmokeError(f"Enabling the add-on printed to Blender's output:\n{output}")
+        raise SmokeError(f"Enabling the extension printed to Blender's output:\n{output}")
 
 
 def _disable(module: str) -> None:
@@ -149,10 +149,10 @@ def _disable(module: str) -> None:
     output = _captured(disable)
 
     if errors:
-        raise SmokeError(f"Disabling the add-on failed:\n{_traceback(errors[0])}")
+        raise SmokeError(f"Disabling the extension failed:\n{_traceback(errors[0])}")
 
     if output:
-        raise SmokeError(f"Disabling the add-on printed to Blender's output:\n{output}")
+        raise SmokeError(f"Disabling the extension printed to Blender's output:\n{output}")
 
 
 # Blender prints some problems without raising, such as an annotation it cannot resolve while registering

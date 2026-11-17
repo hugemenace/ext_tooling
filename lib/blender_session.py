@@ -41,7 +41,7 @@ BLENDER_VARIABLES = ("BLENDER_MIN", "BLENDER_LATEST")
 BLENDERS = [variable for variable in BLENDER_VARIABLES if os.environ.get(variable)]
 SKIP_REASON = "Set BLENDER_MIN or BLENDER_LATEST to run the Blender tests"
 
-# If this variable is set, each Blender run records the coverage of the installed add-on. Its value
+# If this variable is set, each Blender run records the coverage of the installed extension. Its value
 # is a folder holding the `coverage` package, and the data is written to the `data` folder beside it.
 COVERAGE_VARIABLE = "EXT_TEST_COVERAGE"
 
@@ -49,7 +49,7 @@ COVERAGE_VARIABLE = "EXT_TEST_COVERAGE"
 # Set it after a change to what a snapshot holds was made on purpose.
 SNAPSHOT_VARIABLE = "EXT_UPDATE_SNAPSHOTS"
 
-# These folders are never part of the add-on, so the walk does not enter them.
+# These folders are never part of the extension, so the walk does not enter them.
 SKIPPED_FOLDERS = {".git", ".venv", "target", "tests", "__pycache__", ".ruff_cache"}
 
 
@@ -57,7 +57,7 @@ class BlenderSessionError(Exception):
     pass
 
 
-# `helpers` are the add-on's own modules for its test scripts. Each one is imported in every script by its file name.
+# `helpers` are the extension's own modules for its test scripts. Each one is imported in every script by its file name.
 @dataclass(frozen=True)
 class Session:
     blender: str
@@ -122,10 +122,10 @@ def install(root: Path, blender: str, folder: Path, helpers: Sequence[Path] = ()
     return Session(blender, profile, f"bl_ext.{REPOSITORY}.{archive.stem}", tuple(helpers))
 
 
-# The script runs after the add-on is enabled, with `blender_scenes` imported as `scenes`. Each
-# call to `scenes.record` adds one result, and the results are returned when Blender exits.
+# The script runs after the extension is enabled, with `blender_scenes` imported as `scenes`.
+# Each call to `scenes.record` adds one result, and the results are returned when Blender exits.
 #
-# If an add-on saves a file to the profile's config folder, such as its preferences,
+# If an extension saves a file to the profile's config folder, such as its preferences,
 # the next run loads it. The folder is emptied before each run so that every run starts
 # from the defaults. `config_files` are then written to the folder, keyed by file name.
 def run(session: Session, script: str, folder: Path, config_files: Mapping[str, str] | None = None) -> Outcome:
@@ -143,7 +143,7 @@ def run(session: Session, script: str, folder: Path, config_files: Mapping[str, 
     epilogue = "\nscenes.finish()\n"
     coverage = os.environ.get(COVERAGE_VARIABLE)
 
-    # Coverage starts before the add-on is enabled, so that the code run on import and on registration is counted.
+    # Coverage starts before the extension is enabled, so that the code run on import and on registration is counted.
     if coverage:
         data = Path(coverage).parent / "data" / "coverage"
         source = session.profile / "extensions" / REPOSITORY / session.module.rsplit(".", 1)[-1]

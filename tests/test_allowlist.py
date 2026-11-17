@@ -117,5 +117,5 @@ def test_the_operators_and_menus_the_add_on_registers_are_listed(tmp_path: Path)
 def test_an_add_on_that_fails_to_enable_is_an_error(tmp_path: Path) -> None:
     assert BLENDER is not None
 
-    with pytest.raises(AllowlistError, match="Enabling the add-on failed"):
+    with pytest.raises(AllowlistError, match="Enabling the extension failed"):
         allowlist_names(BLENDER, build_addon(tmp_path, "def register():\n    raise RuntimeError('broken')\n"), "demo")

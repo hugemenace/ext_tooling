@@ -36,7 +36,7 @@ def main() -> None:
     if errors:
         error = errors[0]
         details = "".join(traceback.format_exception(type(error), error, error.__traceback__))
-        Path(output).write_text(json.dumps({"error": f"Enabling the add-on failed:\n{details}"}), encoding="utf-8")
+        Path(output).write_text(json.dumps({"error": f"Enabling the extension failed:\n{details}"}), encoding="utf-8")
 
         return
 
@@ -44,7 +44,7 @@ def main() -> None:
 
 
 # A Python class registered with Blender is reachable through `bpy.types`, and its
-# module shows which add-on defined it, including in the add-on's own submodules.
+# module shows which extension defined it, including in the extension's own submodules.
 def _names(module: str) -> Iterator[str]:
     for name in dir(bpy.types):
         cls = getattr(bpy.types, name, None)

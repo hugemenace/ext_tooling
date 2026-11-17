@@ -39,7 +39,7 @@ def allowlist_names(blender: str, archive: Path, extension_id: str) -> list[str]
             output = run_blender(blender, [*arguments, "--", module_name(extension_id), str(result_path)], profile)
 
             if not result_path.is_file():
-                raise AllowlistError(f"Listing the add-on's names didn't finish in {blender}:\n{output}")
+                raise AllowlistError(f"Listing the extension's names didn't finish in {blender}:\n{output}")
 
             result = json.loads(result_path.read_text(encoding="utf-8"))
     except ProfileError as error:

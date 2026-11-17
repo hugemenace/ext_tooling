@@ -92,7 +92,7 @@ jobs:
           tooling=$([ -f tooling/check.py ] && echo tooling || echo .)
           extension=$([ -f blender_manifest.toml ] && echo true || echo false)
 
-          # An extension is an add-on or a theme, and Blender treats an extension without a `type` as an add-on.
+          # An extension's manifest sets its `type` to `add-on` or `theme`, and Blender treats an extension without one as an `add-on`.
           if [ "$extension" = true ] && ! grep --quiet '^type *= *"theme"' blender_manifest.toml; then
             addon=true
           else
