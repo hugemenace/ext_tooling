@@ -194,7 +194,7 @@ Ignore rules for one repository go in a `.gitignore` inside the folder they appl
     - `col` for a layout column;
     - `km` and `kmi` for a keymap and a keymap item.
   - **The context parameter** is always `context`, as in Blender's own API, never `ctx`. The `ctx_` prefix on poll check functions (`ctx_is_object_mode`) is a naming prefix, not a parameter, and stays.
-- **Constants and module-level configuration** are `UPPER_SNAKE_CASE` (`ORDER`, `REGISTERABLES`). Locals and parameters are lowercase.
+- **Constants and module-level configuration** are `UPPER_SNAKE_CASE` (`ORDER`, `DEBUG_FILE`). Locals and parameters are lowercase.
 - **No magic numbers.** A number whose meaning isn't plain from where it sits gets a named constant, with a comment when the reason for its value isn't obvious:
 
   ```python
@@ -257,12 +257,11 @@ Ignore rules for one repository go in a `.gitignore` inside the folder they appl
 Registration is automatic, through `common.registration`. Nothing keeps a hand-written list of groups or modules.
 
 - **A group** is a subpackage of `modules/`. `discover_groups` finds groups and orders them by their `ORDER` constant, then by name.
-- **The group's `__init__.py`** is the same short file in every group. Copy an existing one rather than writing it from memory. It:
-  - sets `ORDER` (default `0`);
-  - builds `REGISTERABLES` with `discover_registerables(__path__, __name__)`;
-  - defines `register`, `unregister` and `reload`, each passing straight through to its `common.registration` helper.
+- **The group's `__init__.py`** holds only `ORDER`, or nothing at all for a group at the default `0`.
+  - `common.registration` finds the group's modules and registers them, after the groups before it have registered.
+  - A group that defines its own `register`, such as `native`, registers itself instead, and its modules are not collected.
 - **Registerables** are the group's loose `.py` modules.
-  - `discover_registerables` orders each one after the siblings it imports from, so reloads never leave a stale binding.
+  - Each one is loaded after the siblings it imports from, so reloads never leave a stale binding.
   - A registerable exposes `register()` and `unregister()` for the classes it defines. A module with nothing to register, such as a shared base class, simply has neither.
 - **Groups are flat.** Only loose modules are collected, so a group has no nested folders. Name files to group them, as in `<mode>_<name>_menu.py`.
 - **Adding things:**
@@ -286,7 +285,7 @@ Registration is automatic, through `common.registration`. Nothing keeps a hand-w
 | 0 | feature groups and `ui` |
 | 100 | `postload`: keymaps and anything else that binds to registered operators |
 
-Groups reload after the groups before them have registered. That ordering is what lets modules that import `NATIVE_AVAILABLE` by value see the real value. Don't move a group across this scale without understanding what depends on it.
+A group's modules load after the groups before it have registered. That ordering is what lets modules that import `NATIVE_AVAILABLE` by value see the real value. Don't move a group across this scale without understanding what depends on it.
 
 ### Where Things Go
 
