@@ -20,9 +20,12 @@
 import os
 import pytest
 import zipfile
+import build_native
 
 from pathlib import Path
 from sync import write_text
+from types import SimpleNamespace
+from lib.native import host_platform
 from build_native import BuildError, extract_binary
 from lib.project import ProjectError, load_project, run_pre_build
 
@@ -88,3 +91,28 @@ def test_a_failing_pre_build_script_is_an_error(tmp_path: Path) -> None:
 
     with pytest.raises(ProjectError, match="build.py failed"):
         run_pre_build(load_project(tmp_path))
+
+
+def native_project(root: Path) -> Path:
+    write_text(root / "ext.toml", 'name = "Demo"\ntagline = "A demo"\nyear = 2026\ncrates = ["native"]\n')
+    (root / "native").mkdir()
+
+    return root
+
+
+def test_loading_prints_each_native_modules_version(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def loaded(crate: Path) -> SimpleNamespace:
+        return SimpleNamespace(version=lambda: "1.2.0")
+
+    monkeypatch.setattr(build_native, "load_binary", loaded)
+    project = load_project(native_project(tmp_path))
+
+    assert build_native.load_binaries(project) == [f"Loaded native/{host_platform().binary_name}, version 1.2.0"]
+
+
+def test_a_binary_that_does_not_load_is_an_error(tmp_path: Path) -> None:
+    project = load_project(native_project(tmp_path))
+    (tmp_path / "native" / host_platform().binary_name).write_bytes(b"not a binary")
+
+    with pytest.raises(BuildError, match="did not load"):
+        build_native.load_binaries(project)

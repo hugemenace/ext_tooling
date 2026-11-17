@@ -161,6 +161,12 @@ jobs:
       - name: Build the native modules
         run: python "$TOOLING/build_native.py" --platform "${{ matrix.platform }}"
 
+      # A binary that does not link or initialise fails here, so it can never be published. The runner's Python
+      # cannot load a cross-compiled binary, such as `macos-x64` built on Apple Silicon, so that one is only built.
+      - name: Load the native modules
+        if: matrix.load == 'true'
+        run: python "$TOOLING/build_native.py" --load
+
       - name: Upload the native modules
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

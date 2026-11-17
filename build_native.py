@@ -30,7 +30,7 @@ from pathlib import Path
 from lib.exit_codes import SUCCESS, FAILURE
 from lib.project import Project, ProjectError, load_project, run_pre_build
 from lib.native import (
-    TEST_PLATFORM, Platform, built_crates, binary_member, host_platform, native_crates, platform_named,
+    TEST_PLATFORM, Platform, load_binary, built_crates, binary_member, host_platform, native_crates, platform_named,
     project_platforms,
 )
 
@@ -91,7 +91,32 @@ def build_matrix(project: Project, only: str | None) -> list[dict[str, str]]:
 
     chosen = [target for target in platforms if only is None or target.name == only]
 
-    return [{"platform": target.name, "runner": target.runner, "target": target.rust_target} for target in chosen]
+    return [
+        {
+            "platform": target.name,
+            "runner": target.runner,
+            "target": target.rust_target,
+            "load": "false" if target.cross_compiled else "true",
+        }
+        for target in chosen
+    ]
+
+
+# Each binary is loaded with this machine's Python and its `version()` is called, so a binary that does not link or
+# does not initialise fails the build. The binaries use Python 3.11's stable ABI, so any newer Python can load them.
+def load_binaries(project: Project) -> list[str]:
+    target = host_platform()
+    loaded: list[str] = []
+
+    for crate in native_crates(project):
+        try:
+            version = load_binary(crate).version()
+        except Exception as error:
+            raise BuildError(f"{crate / target.binary_name} did not load: {error}") from error
+
+        loaded.append(f"Loaded {(crate / target.binary_name).relative_to(project.root).as_posix()}, version {version}")
+
+    return loaded
 
 
 def _parse_arguments() -> argparse.Namespace:
@@ -101,6 +126,11 @@ def _parse_arguments() -> argparse.Namespace:
         "--matrix",
         action="store_true",
         help="Print the CI build matrix for ext.toml's platforms as JSON, or only --platform's, and build nothing.",
+    )
+    parser.add_argument(
+        "--load",
+        action="store_true",
+        help="Load each native module built for this machine and print its version, and build nothing.",
     )
 
     return parser.parse_args()
@@ -114,6 +144,12 @@ def main() -> int:
 
         if arguments.matrix:
             print(json.dumps(build_matrix(project, arguments.platform)))
+
+            return SUCCESS
+
+        if arguments.load:
+            for line in load_binaries(project):
+                print(line)
 
             return SUCCESS
 

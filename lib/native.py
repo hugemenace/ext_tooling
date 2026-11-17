@@ -34,6 +34,7 @@ class Platform:
     rust_target: str
     extension: str
     runner: str
+    cross_compiled: bool = False
 
     @property
     def binary_name(self) -> str:
@@ -49,7 +50,7 @@ class Platform:
 PLATFORMS = {
     "linux-x64": Platform("linux-x64", "x86_64-unknown-linux-gnu", ".so", "ubuntu-24.04"),
     "macos-arm64": Platform("macos-arm64", "aarch64-apple-darwin", ".so", "macos-15"),
-    "macos-x64": Platform("macos-x64", "x86_64-apple-darwin", ".so", "macos-15"),
+    "macos-x64": Platform("macos-x64", "x86_64-apple-darwin", ".so", "macos-15", cross_compiled=True),
     "windows-arm64": Platform("windows-arm64", "aarch64-pc-windows-msvc", ".pyd", "windows-11-arm"),
     "windows-x64": Platform("windows-x64", "x86_64-pc-windows-msvc", ".pyd", "windows-2025"),
 }
@@ -114,8 +115,8 @@ def binary_member(names: list[str]) -> str | None:
     return members[0] if len(members) == 1 else None
 
 
-# An add-on's package imports `bpy`, which cannot be imported under pytest. So
-# the add-on's tests load the binary with this instead of through the package.
+# An extension's package imports `bpy`, which cannot be imported under pytest. So
+# the extension's tests load the binary with this instead of through the package.
 def load_binary(crate: Path) -> ModuleType:
     path = crate / host_platform().binary_name
 

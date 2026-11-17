@@ -164,8 +164,8 @@ def test_the_build_matrix_gives_each_platform_its_runner(extension: Path) -> Non
     project = load_project(extension)
 
     assert build_matrix(project, None) == [
-        {"platform": "linux-x64", "runner": "ubuntu-24.04", "target": "x86_64-unknown-linux-gnu"},
-        {"platform": "macos-x64", "runner": "macos-15", "target": "x86_64-apple-darwin"},
+        {"platform": "linux-x64", "runner": "ubuntu-24.04", "target": "x86_64-unknown-linux-gnu", "load": "true"},
+        {"platform": "macos-x64", "runner": "macos-15", "target": "x86_64-apple-darwin", "load": "false"},
     ]
     assert [entry["platform"] for entry in build_matrix(project, "linux-x64")] == ["linux-x64"]
     assert build_matrix(project, "windows-x64") == []

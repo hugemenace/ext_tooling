@@ -121,6 +121,13 @@ def test_only_the_publish_job_can_write_to_this_repository() -> None:
     assert "needs: [plan, publish]" in workflow_jobs["dispatch"]
 
 
+def test_each_native_module_is_loaded_on_the_runner_that_built_it() -> None:
+    build = jobs(WORKFLOW.read_text("utf-8"))["build"]
+
+    assert "if: matrix.load == 'true'" in build
+    assert 'build_native.py" --load' in build
+
+
 # Every repository pins a tooling release that has each script and option the workflow
 # calls, so the workflow calls them directly instead of checking for them first.
 def test_the_workflow_does_not_check_which_tooling_release_it_runs_with() -> None:
