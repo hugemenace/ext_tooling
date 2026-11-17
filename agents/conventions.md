@@ -24,7 +24,7 @@ A repository named `ext_<name>` is checked out or mounted as a folder named `<na
 <add-on>/
 ├── __init__.py               METADATA and the common.registration bootstrap
 ├── blender_manifest.toml
-├── ext.toml                  tooling config: year, crates, library_crates, test_crates, platforms, include, pre_build, generated, slangc, override, proprietary
+├── ext.toml                  tooling config: year, crates, library_crates, test_crates, platforms, include, pre_build, generated, blender_tests, slangc, override, proprietary. Any other key is an error
 ├── README.md                 written from tooling/templates/README.md.template
 ├── AGENTS.md
 ├── CLAUDE.md                 imports AGENTS.md

@@ -33,6 +33,10 @@ MANIFEST_NAME = "blender_manifest.toml"
 ADDON = "add-on"
 THEME = "theme"
 TOOLING_DIRECTORY = Path(__file__).resolve().parent.parent
+CONFIG_KEYS = frozenset({
+    "name", "tagline", "year", "crates", "library_crates", "test_crates", "platforms", "include", "pre_build",
+    "generated", "blender_tests", "slangc", "override", "proprietary",
+})
 
 T = TypeVar("T")
 
@@ -106,6 +110,7 @@ def find_root(start: Path) -> Path:
 def load_project(start: Path | None = None) -> Project:
     root = find_root((start or Path.cwd()).resolve())
     config = _read_toml(root / CONFIG_NAME)
+    _check_keys(config)
     manifest_path = root / MANIFEST_NAME
     manifest = _read_toml(manifest_path) if manifest_path.is_file() else None
     name = _identity_field("name", config, manifest)
@@ -150,6 +155,15 @@ def _read_toml(path: Path) -> dict[str, object]:
             return tomllib.load(file)
     except tomllib.TOMLDecodeError as error:
         raise ProjectError(f"{path}: {error}") from error
+
+
+# A misspelt key would otherwise be ignored, so a typo in `crates` or
+# `platforms` would package the extension without its native module.
+def _check_keys(config: dict[str, object]) -> None:
+    unknown = sorted(set(config) - CONFIG_KEYS)
+
+    if unknown:
+        raise ProjectError(f"{CONFIG_NAME} has unknown keys: {', '.join(unknown)}")
 
 
 def _identity_field(key: str, config: dict[str, object], manifest: dict[str, object] | None) -> str:

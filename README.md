@@ -50,6 +50,8 @@ The repositories that use it are [ext_relay](https://github.com/hugemenace/ext_r
    | `proprietary` | `true` for a closed-source repository. `sync.py` then writes an all-rights-reserved `LICENSE` and no `gpl-3.0.txt` |
    | `name`, `tagline` | Only for a repository without a `blender_manifest.toml`. An extension takes them from its manifest |
 
+   Any other key is an error, so a misspelt key cannot be ignored.
+
 3. Run `python tooling/sync.py` to copy in the shared configs and the CI workflow, then `python tooling/bootstrap.py --hook` to set up `.venv`.
 
 ### Commands
