@@ -106,3 +106,16 @@ def test_the_title_workflow_can_only_read() -> None:
 
 def test_the_title_workflow_checks_the_title_as_a_title() -> None:
     assert 'commit_msg.py" --title "$RUNNER_TEMP/title"' in TITLE_WORKFLOW.read_text("utf-8")
+
+
+# The checks install packages and run the crates' build scripts, so the token that can
+# publish a release is only held by a job that checks out nothing and runs no code.
+def test_only_the_publish_job_can_write_to_this_repository() -> None:
+    workflow_jobs = jobs(WORKFLOW.read_text("utf-8"))
+    writers = {name for name, body in workflow_jobs.items() if re.search(r"(?m)^ +contents: write$", body)}
+    publish = workflow_jobs["publish"]
+
+    assert writers == {"publish"}
+    assert "actions/checkout" not in publish
+    assert "python" not in publish
+    assert "needs: [plan, publish]" in workflow_jobs["dispatch"]

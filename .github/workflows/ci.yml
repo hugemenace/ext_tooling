@@ -178,15 +178,11 @@ jobs:
           retention-days: 1
 
   verify:
-    name: ${{ needs.plan.outputs.publish && 'Check and publish' || 'Check' }}
+    name: ${{ needs.plan.outputs.publish && 'Check and package' || 'Check' }}
     needs: [plan, build]
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.build.result != 'failure' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    permissions:
-      contents: write
-    outputs:
-      tag: ${{ steps.release.outputs.tag }}
     env:
       TOOLING: ${{ needs.plan.outputs.tooling }}
       PUBLISH: ${{ needs.plan.outputs.publish }}
@@ -267,43 +263,80 @@ jobs:
             python "$TOOLING/allowlist.py" --version "$VERSION"
           fi
 
+      - name: Write the release notes
+        if: env.PUBLISH != ''
+        run: |
+          version=$([ "$PUBLISH" = prerelease ] && echo "$VERSION" || echo "${GITHUB_REF_NAME#v}")
+          mkdir -p dist
+          python "$TOOLING/release.py" "$version" --notes > dist/release-notes.md
+
+      - name: Upload the release files
+        if: env.PUBLISH != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: |
+            dist/*.zip
+            dist/*.json
+            dist/release-notes.md
+          retention-days: 1
+
+  # The checks install packages and run the crates' build scripts, so they run with a read-only token. This job holds
+  # the token that can publish a release, so it checks out nothing and runs no code from the repository or its packages.
+  publish:
+    name: Publish
+    needs: [plan, verify]
+    if: ${{ !cancelled() && needs.verify.result == 'success' && needs.plan.outputs.publish != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+    env:
+      PUBLISH: ${{ needs.plan.outputs.publish }}
+      VERSION: ${{ inputs.version }}
+      REV: ${{ inputs.rev }}
+    steps:
+      - name: Download the release files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: dist
+
       - name: Publish the GitHub release
         id: release
-        if: env.PUBLISH != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ "$PUBLISH" = prerelease ]; then
-            version="$VERSION"
             tag="v$VERSION-rev$REV"
             options=(--prerelease --target "$GITHUB_SHA")
           else
-            version="${GITHUB_REF_NAME#v}"
             tag="$GITHUB_REF_NAME"
             options=()
           fi
 
-          python "$TOOLING/release.py" "$version" --notes > "$RUNNER_TEMP/notes.md"
           shopt -s nullglob
-          gh release create "$tag" --title "$tag" --notes-file "$RUNNER_TEMP/notes.md" "${options[@]}" dist/*.zip dist/*.json
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --title "$tag" --notes-file dist/release-notes.md \
+            "${options[@]}" dist/*.zip dist/*.json
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
   # The dispatch token can write to the extension repository and the usage stats service,
   # so it is created in a job that runs no code from the repository or its packages.
   dispatch:
     name: Dispatch
-    needs: [plan, verify]
+    needs: [plan, publish]
     # A repository with no crate skips the build job, and a skipped job
     # skips every job after it unless the condition says otherwise.
     if: >-
-      !cancelled() && needs.verify.result == 'success'
-      && needs.plan.outputs.publish != '' && needs.plan.outputs.extension == 'true'
+      !cancelled() && needs.publish.result == 'success' && needs.plan.outputs.extension == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
     env:
       PUBLISH: ${{ needs.plan.outputs.publish }}
-      TAG: ${{ needs.verify.outputs.tag }}
+      TAG: ${{ needs.publish.outputs.tag }}
     steps:
       - name: Create the dispatch token
         id: dispatch-token
