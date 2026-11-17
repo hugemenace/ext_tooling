@@ -70,7 +70,8 @@ Run these from the repository root. In `ext_tooling` itself the scripts are at t
 | Run every check | `python tooling/check.py [--only <checks> \| --skip <checks>]` |
 | Install the minimum and latest Blender (Linux), printing their variables | `python tooling/install_blender.py --into <folder>` |
 | Install the `slangc` that `ext.toml` pins (Linux), printing its folder | `python tooling/install_slangc.py --into <folder>` |
-| Build the native modules for this machine | `python tooling/build_native.py [--platform <name>]` |
+| Install the cargo-audit and cargo-about that tooling pins (Linux), printing each folder to add to `PATH`. A repository with a crate needs both | `python tooling/install_cargo_tools.py --into <folder>` |
+| Build the native modules for this machine, or load each one built for it and print its version | `python tooling/build_native.py [--platform <name> \| --load]` |
 | Build the extension zips into `dist/` | `python tooling/package.py [--platform <name>] [--combined]` |
 | Write the operators and menus the extension registers, the names its usage stats can count, to `dist/allowlist.json` | `python tooling/allowlist.py` |
 | Release | `python tooling/release.py [patch \| minor \| major \| X.Y.Z] [--dry-run] [--yes] [--push]` |

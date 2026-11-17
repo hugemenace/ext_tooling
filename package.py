@@ -28,7 +28,9 @@ import subprocess
 from pathlib import Path
 from lib.blender import MINIMUM
 from dataclasses import dataclass
+from lib.cargo_tools import CargoToolError
 from lib.exit_codes import SUCCESS, FAILURE, USAGE_ERROR
+from lib.notices import NOTICES_NAME, NoticesError, third_party_notices
 from lib.project import Project, ProjectError, load_project, run_pre_build
 from lib.versions import Version, VersionError, parse_version, manifest_version
 from lib.packaging import zip_name, is_included, packaged_init, packaged_manifest
@@ -75,6 +77,7 @@ def package(project: Project, platforms: list[Platform], build: Build, output: P
 
     contents: dict[str, bytes] = {path: (project.root / path).read_bytes() for path in files}
     contents.update(_binaries(project, platforms))
+    contents.update(_notices(project, platforms))
     contents.update(_generated(project))
     manifest = contents[MANIFEST].decode("utf-8")
     contents[MANIFEST] = packaged_manifest(manifest, build.version, platforms).encode("utf-8")
@@ -141,6 +144,15 @@ def _binaries(project: Project, platforms: list[Platform]) -> dict[str, bytes]:
             binaries[binary.relative_to(project.root).as_posix()] = binary.read_bytes()
 
     return binaries
+
+
+def _notices(project: Project, platforms: list[Platform]) -> dict[str, bytes]:
+    try:
+        notices = third_party_notices(project, platforms)
+    except (NoticesError, CargoToolError) as error:
+        raise PackageError(str(error)) from error
+
+    return {NOTICES_NAME: notices} if notices is not None else {}
 
 
 # Generated files are not tracked, so `pre_build` writes them again before each package to avoid a stale copy.

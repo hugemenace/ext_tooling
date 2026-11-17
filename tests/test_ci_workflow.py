@@ -150,3 +150,11 @@ def test_only_a_pull_request_cancels_its_older_run() -> None:
 
     assert f"group: ${{{{ {group} }}}}" in template
     assert "cancel-in-progress: true" in template
+
+
+def test_a_repository_with_a_crate_installs_the_cargo_tools_before_the_checks() -> None:
+    verify = jobs(WORKFLOW.read_text("utf-8"))["verify"]
+    install = verify.index('install_cargo_tools.py" --into')
+
+    assert install < verify.index('check.py"')
+    assert "if: hashFiles('rust-toolchain.toml') != ''" in verify[verify.rindex("- name:", 0, install) : install]

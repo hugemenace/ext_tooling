@@ -1,0 +1,16 @@
+Third-party licences
+
+This extension's native module is compiled from the Rust crates listed below. Each licence is followed by the crates it
+covers.
+{{#each licenses}}
+
+================================================================================
+
+{{{name}}}
+
+{{#each used_by}}
+- {{{crate.name}}} {{{crate.version}}}
+{{/each}}
+
+{{{text}}}
+{{/each}}

@@ -22,12 +22,13 @@ import pytest
 import shutil
 import zipfile
 import subprocess
+import package as package_module
 
 from pathlib import Path
 from sync import write_text
 from build_native import build_matrix
 from lib.versions import Version, VersionError
-from lib.project import ProjectError, load_project
+from lib.project import Project, ProjectError, load_project
 from package import Build, PackageError, package, current_build
 from lib.packaging import zip_name, is_included, packaged_init, packaged_manifest
 from lib.native import PLATFORMS, built_crates, load_binary, binary_member, native_crates, host_platform
@@ -42,6 +43,15 @@ BUILD = Build(Version(1, 2, 0), 3, "abc123", (2026, 11, 2, 0, 0, 0))
 
 def git(root: Path, *arguments: str) -> None:
     subprocess.run(["git", *arguments], cwd=root, check=True, capture_output=True)
+
+
+# cargo-about is not run by these tests. Its config and command are tested in `test_notices.py`.
+@pytest.fixture(autouse=True)
+def notices(monkeypatch: pytest.MonkeyPatch) -> None:
+    def written(project: Project, platforms: object) -> bytes | None:
+        return b"notices" if native_crates(project) else None
+
+    monkeypatch.setattr(package_module, "third_party_notices", written)
 
 
 @pytest.fixture
@@ -123,9 +133,10 @@ def test_package_writes_only_included_files_and_the_platform_binary(extension: P
 
     with zipfile.ZipFile(path) as archive:
         assert sorted(archive.namelist()) == [
-            "CHANGELOG.md", "__init__.py", "blender_manifest.toml", "modules/core/engine.py", "native/__init__.py",
-            "native/_native-linux-x64.so",
+            "CHANGELOG.md", "THIRD_PARTY_LICENSES.txt", "__init__.py", "blender_manifest.toml",
+            "modules/core/engine.py", "native/__init__.py", "native/_native-linux-x64.so",
         ]
+        assert archive.read("THIRD_PARTY_LICENSES.txt") == b"notices"
         assert 'platforms = ["linux-x64"]' in archive.read("blender_manifest.toml").decode()
         assert archive.getinfo("__init__.py").date_time == (2026, 11, 2, 0, 0, 0)
 

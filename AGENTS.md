@@ -18,7 +18,8 @@ ext_tooling/
 │   ├── smoke_theme_blender.py    runs inside Blender, for a theme's smoke test
 │   ├── blender_session.py        installs an add-on's working tree and runs test scripts in Blender, for pytest
 │   └── blender_scenes.py         runs inside Blender, the helpers those test scripts use
-├── configs/                      files sync.py copies as they are
+├── configs/                      files sync.py copies as they are; configs/rust/ holds the crates' configs, and
+│                                 cargo-about's config and template, which packaging reads in place
 ├── templates/                    files sync.py renders or seeds, and the README template
 ├── agents/conventions.md         the shared conventions
 ├── .github/workflows/
