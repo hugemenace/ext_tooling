@@ -25,9 +25,9 @@ import tomllib
 import importlib
 import addon_utils
 
-from typing import Any
 from pathlib import Path
 from functools import partial
+from typing import Any, Literal
 from bpy_extras import view3d_utils
 from contextlib import contextmanager
 from bpy.types import Area, Mesh, Object
@@ -224,6 +224,98 @@ def mesh_of(obj: Object) -> Mesh:
     assert isinstance(mesh, Mesh)
 
     return mesh
+
+
+# Blender raises a `RuntimeError` from `bpy.ops` both for an error the operator reports and for an exception it
+# lets escape. Only the second holds the Python traceback, so that is how an uncaught exception is told apart.
+UNCAUGHT = "Traceback (most recent call last)"
+
+
+def _sweep_mesh(select_mode: Literal["VERT", "EDGE", "FACE"] | None = None, selected: bool = True) -> None:
+    bpy.ops.mesh.primitive_cube_add()
+
+    if select_mode is None:
+        return
+
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_mode(type=select_mode)
+    bpy.ops.mesh.select_all(action="SELECT" if selected else "DESELECT")
+
+
+def _sweep_two_meshes() -> None:
+    bpy.ops.mesh.primitive_cube_add(location=(-2.0, 0.0, 0.0))
+    bpy.ops.mesh.primitive_uv_sphere_add(location=(2.0, 0.0, 0.0))
+    bpy.ops.object.select_all(action="SELECT")
+
+
+def _sweep_unselected() -> None:
+    bpy.ops.mesh.primitive_cube_add()
+    bpy.ops.object.select_all(action="DESELECT")
+
+
+def _sweep_curve() -> None:
+    bpy.ops.curve.primitive_bezier_curve_add()
+    bpy.ops.object.mode_set(mode="EDIT")
+
+
+def _sweep_armature(mode: Literal["EDIT", "POSE"]) -> None:
+    bpy.ops.object.armature_add()
+    bpy.ops.object.mode_set(mode=mode)
+
+
+def _sweep_lattice() -> None:
+    bpy.ops.object.add(type="LATTICE")
+    bpy.ops.object.mode_set(mode="EDIT")
+
+
+# Each scene the sweep calls the operators in, and the function that builds it from an empty scene.
+SWEEP_SCENES: dict[str, Callable[[], None]] = {
+    "empty scene": lambda: None,
+    "object mode, nothing selected": _sweep_unselected,
+    "object mode, one mesh selected": _sweep_mesh,
+    "object mode, two meshes selected": _sweep_two_meshes,
+    "edit mesh, vertices selected": partial(_sweep_mesh, "VERT"),
+    "edit mesh, edges selected": partial(_sweep_mesh, "EDGE"),
+    "edit mesh, faces selected": partial(_sweep_mesh, "FACE"),
+    "edit mesh, nothing selected": partial(_sweep_mesh, "VERT", selected=False),
+    "edit curve": _sweep_curve,
+    "edit armature": partial(_sweep_armature, "EDIT"),
+    "pose": partial(_sweep_armature, "POSE"),
+    "edit lattice": _sweep_lattice,
+}
+
+
+# Blender ends the message with the location of the `bpy.ops` call, after the traceback's last line.
+def _exception_line(message: str) -> str:
+    lines = [line for line in message.strip().splitlines() if not line.startswith("Location:")]
+
+    return lines[-1] if lines else message
+
+
+# The sweep calls every operator the extension registers, with its default properties, in each of `SWEEP_SCENES`
+# where its poll passes. The scene is built again before each call, since an operator can change the mode or the
+# objects. An operator that reports an error passes, and one that lets an exception escape is returned with its scene
+# and the exception's last line. `skipped` names operators that must not run, such as one that opens a web page.
+def sweep_operators(skipped: Sequence[str] = ()) -> list[list[str]]:
+    escaped: list[list[str]] = []
+
+    for scene, build in SWEEP_SCENES.items():
+        for idname in sorted(set(operator_classes()) - set(skipped)):
+            clear_scene()
+            build()
+
+            if not polls(idname):
+                continue
+
+            try:
+                operator(idname)()
+            except RuntimeError as error:
+                if UNCAUGHT in str(error):
+                    escaped.append([scene, idname, _exception_line(str(error))])
+
+    clear_scene()
+
+    return escaped
 
 
 # Background Blender has a window showing the Layout screen, but no area is current, so

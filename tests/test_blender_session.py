@@ -79,6 +79,9 @@ class OBJECT_OT_demo_fail(bpy.types.Operator):
     bl_label = "Demo Fail"
 
     def execute(self, context):
+        if context.mode == "EDIT_MESH":
+            raise ValueError("No mesh to work on")
+
         self.report({"ERROR"}, "Nothing to do")
 
         return {"CANCELLED"}
@@ -558,3 +561,17 @@ def test_a_failing_script_reports_blenders_output(extension: Path, tmp_path: Pat
 
     with pytest.raises(BlenderSessionError, match="ZeroDivisionError"):
         run(install(extension, BLENDER, tmp_path), "1 / 0\n", tmp_path)
+
+
+# `object.demo_fail` reports an error in object mode, which passes, and raises in edit mesh mode.
+# The other operators finish, or need an editor or events that the sweep does not give them.
+@blender_only
+def test_the_sweep_returns_each_exception_an_operator_lets_escape(extension: Path, tmp_path: Path) -> None:
+    assert BLENDER is not None
+    script = 'scenes.record("escaped", scenes.sweep_operators(skipped=["view3d.demo_drag"]))\n'
+    results = run(install(extension, BLENDER, tmp_path), script, tmp_path).results
+    edit_mesh = ["vertices selected", "edges selected", "faces selected", "nothing selected"]
+
+    assert results["escaped"] == [
+        [f"edit mesh, {scene}", "object.demo_fail", "ValueError: No mesh to work on"] for scene in edit_mesh
+    ]
