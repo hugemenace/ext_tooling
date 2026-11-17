@@ -29,6 +29,7 @@ from .versions import parse_version
 TYPES = ("feat", "fix", "perf", "refactor", "chore", "test", "docs", "ci", "build", "style")
 SUBJECT = re.compile(r"^(?P<type>[a-z]+)(?:\((?P<scope>[a-z0-9_./-]+)\))?(?P<breaking>!)?: (?P<subject>\S.*)$")
 STABLE_TAG = re.compile(r"^v\d+\.\d+\.\d+$")
+REMOTE_TIMEOUT = 15
 GIT_GENERATED = ("Merge ", 'Revert "', "fixup! ", "squash! ", "amend! ")
 NOT_CONVENTIONAL = f"Not a conventional commit: `type(scope): subject`, where type is one of {', '.join(TYPES)}"
 
@@ -99,6 +100,24 @@ def latest_stable_tag(root: Path) -> str | None:
         return None
 
     return max(stable, key=parse_version)
+
+
+# Each repository fetches only the tag it moves a submodule to, so the latest release is read from the
+# remote. Without a connection, or without the right to read a private remote, there is no answer.
+def remote_stable_tags(root: Path) -> list[str] | None:
+    command = ["git", "ls-remote", "--tags", "--refs", "origin", "v*"]
+
+    try:
+        result = subprocess.run(command, cwd=root, capture_output=True, text=True, timeout=REMOTE_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        return None
+
+    if result.returncode != 0:
+        return None
+
+    tags = [line.rpartition("refs/tags/")[2] for line in result.stdout.splitlines()]
+
+    return [tag for tag in tags if STABLE_TAG.match(tag)]
 
 
 def subjects_since(root: Path, tag: str | None) -> list[str]:

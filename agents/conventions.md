@@ -86,6 +86,7 @@ Run these from the repository root. In `ext_tooling` itself the scripts are at t
 | `rust` | `cargo fmt --check`, clippy with warnings as errors, and `cargo test --no-default-features`, in each crate. Clippy and the tests run with `--locked`, so they fail if `Cargo.lock` is out of date |
 | `versions` | The manifest, `METADATA`, each `Cargo.toml` and `Cargo.lock`, the latest `CHANGELOG.md` section and the latest stable tag all carry the same version |
 | `smoke` | The smoke test, on both `BLENDER_MIN` and `BLENDER_LATEST` |
+| `submodules` | Each submodule's pinned release against the latest on its remote. A submodule that is behind is a `note`, not a failure, and the check is skipped if the remote cannot be read |
 
 **Smoke test.** It installs the zip `package.py` would build for this machine into a throwaway Blender profile, so `git add` new files and build the native module first.
 

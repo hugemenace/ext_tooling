@@ -30,13 +30,13 @@ from typing import Callable
 from lib.blender import MINIMUM
 from dataclasses import dataclass
 from lib.changelog import latest_version
-from lib.commits import latest_stable_tag
 from concurrent.futures import ThreadPoolExecutor
 from lib.native import host_platform, project_platforms
 from lib.exit_codes import SUCCESS, FAILURE, USAGE_ERROR
 from package import PackageError, package, current_build
-from lib.project import Project, ProjectError, load_project
+from lib.commits import latest_stable_tag, remote_stable_tags
 from lib.smoke import SmokeError, smoke_test, theme_smoke_test
+from lib.project import Project, ProjectError, load_project, submodule_paths
 from lib.versions import (
     Version, VersionError, cargo_version, parse_version, manifest_version, metadata_version, cargo_lock_version,
     cargo_package_name,
@@ -44,7 +44,7 @@ from lib.versions import (
 
 
 BLENDERS = {"BLENDER_MIN": f"Blender {MINIMUM}", "BLENDER_LATEST": "the latest Blender release"}
-LABELS = {"pass": "pass", "fail": "FAIL", "skip": "skip"}
+LABELS = {"pass": "pass", "fail": "FAIL", "skip": "skip", "note": "note"}
 
 # The `tests` and `smoke` checks start Blender, which can use the GPU, and a crate's tests can run on
 # the GPU. If two of these checks run at once, the GPU can run out of memory, so they run one at a time.
@@ -202,6 +202,32 @@ def check_smoke(project: Project) -> Outcome:
     return Outcome("pass", f"Blender {versions}, {results[0].preferences} preferences round-tripped")
 
 
+# A submodule behind its latest release is a note, not a failure,
+# so a new release never fails another repository's checks.
+def check_submodules(project: Project) -> Outcome:
+    pinned: list[str] = []
+    behind: list[str] = []
+
+    for path in submodule_paths(project.root):
+        directory = project.root / path
+        tag = latest_stable_tag(directory) if (directory / ".git").exists() else None
+        remote = remote_stable_tags(directory) if tag is not None else None
+
+        if tag is None or remote is None:
+            return Outcome("skip", f"could not read the releases of {path}")
+
+        latest = max([tag, *remote], key=parse_version)
+        pinned.append(f"{path} {tag}")
+
+        if latest != tag:
+            behind.append(f"{path} {tag} is behind {latest}")
+
+    if not pinned:
+        return Outcome("skip", "no submodules")
+
+    return Outcome("note", ", ".join(behind)) if behind else Outcome("pass", ", ".join(pinned))
+
+
 CHECKS: dict[str, Callable[[Project], Outcome]] = {
     "sync": check_sync,
     "format": check_format,
@@ -211,6 +237,7 @@ CHECKS: dict[str, Callable[[Project], Outcome]] = {
     "rust": check_rust,
     "versions": check_versions,
     "smoke": check_smoke,
+    "submodules": check_submodules,
 }
 
 

@@ -385,3 +385,46 @@ def test_the_checks_that_use_the_gpu_run_one_at_a_time(monkeypatch: pytest.Monke
     assert check.main() == SUCCESS
     assert overlaps == []
     assert peak > 1
+
+
+# The released repository has two releases, and the project's copy of it is checked out at the first.
+def released_submodule(tmp_path: Path) -> Path:
+    released = tmp_path / "released"
+    released.mkdir()
+    git(released, "init", "--quiet")
+
+    for version in ("1.0.0", "1.1.0"):
+        git(
+            released, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "--allow-empty", "-m",
+            version,
+        )
+        git(released, "tag", f"v{version}")
+
+    root = tmp_path / "project"
+    write_text(root / "ext.toml", 'name = "Demo"\ntagline = "A demo"\nyear = 2026\n')
+    write_text(root / ".gitmodules", '[submodule "tooling"]\n\tpath = tooling\n\turl = ../released\n')
+    git(tmp_path, "clone", "--quiet", str(released), str(root / "tooling"))
+    git(root / "tooling", "checkout", "--quiet", "v1.0.0")
+
+    return root
+
+
+def test_a_submodule_behind_its_latest_release_is_a_note(tmp_path: Path) -> None:
+    outcome = check.check_submodules(load_project(released_submodule(tmp_path)))
+
+    assert (outcome.status, outcome.detail) == ("note", "tooling v1.0.0 is behind v1.1.0")
+
+
+def test_a_submodule_on_its_latest_release_passes(tmp_path: Path) -> None:
+    root = released_submodule(tmp_path)
+    git(root / "tooling", "checkout", "--quiet", "v1.1.0")
+    outcome = check.check_submodules(load_project(root))
+
+    assert (outcome.status, outcome.detail) == ("pass", "tooling v1.1.0")
+
+
+def test_a_submodule_whose_remote_cannot_be_read_is_skipped(tmp_path: Path) -> None:
+    root = released_submodule(tmp_path)
+    git(root / "tooling", "remote", "set-url", "origin", str(tmp_path / "missing"))
+
+    assert check.check_submodules(load_project(root)).status == "skip"
