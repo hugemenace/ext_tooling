@@ -109,6 +109,8 @@ Run `format.py` and basedpyright over any file you touch before handing work bac
 - for each crate in `ext.toml`: `rustfmt.toml`, `clippy.toml` and the `[profile.release]` table of `Cargo.toml`;
 - if `ext.toml` lists a crate, `rust-toolchain.toml` at the root, which pins the Rust release that every machine and CI use.
 
+**Dependabot** opens one pull request a week for the workflows' actions, one for the crates if `ext.toml` lists any, and one for the npm packages if the repository has a `package.json`. Each skips a release less than 7 days old. The Python dev dependencies are pinned by hand through `pin_requirements.py`.
+
 A repository that needs its own version of one of these files, such as an issue template, lists its path in `ext.toml`'s `override`. `sync.py` then writes it only if it is missing, and `--check` leaves it alone.
 
 Ignore rules for one repository go in a `.gitignore` inside the folder they apply to. `pyrightconfig.json` and `ruff.toml` are created once by `sync.py` and then belong to the repository: they extend the shared base, leave out `tooling` and every other submodule (each is checked in its own repository), and add only what the repository needs.

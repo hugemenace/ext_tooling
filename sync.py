@@ -39,6 +39,24 @@ GPL_TEXT = "gpl-3.0.txt"
 COMMUNITY_FILES = ("CONTRIBUTING.md", "SECURITY.md", "CODE_OF_CONDUCT.md")
 WORKFLOWS = (Path(".github") / "workflows" / "ci.yml", Path(".github") / "workflows" / "pr_title.yml")
 VSCODE_SETTINGS = Path(".vscode") / "settings.json"
+DEPENDABOT = Path(".github") / "dependabot.yml"
+NPM_MANIFEST = "package.json"
+
+# Each kind of dependency other than the workflows' actions is added to the Dependabot config
+# only where the repository has some, with the same weekly schedule and cooldown as the actions.
+DEPENDABOT_ENTRY = """
+    - package-ecosystem: {ecosystem}
+      directories: [{directories}]
+      schedule:
+          interval: weekly
+      cooldown:
+          default-days: 7
+      commit-message:
+          prefix: build
+      groups:
+          {group}:
+              patterns: ["*"]
+"""
 RELEASE_PROFILE = re.compile(r"^\[profile\.release\]\n(?:[^\[\n].*\n?|\n)*", re.MULTILINE)
 
 
@@ -53,6 +71,7 @@ def targets(project: Project) -> list[Target]:
     synced = [
         *_copied(project),
         _vscode_settings(project),
+        _dependabot(project),
         _license(project),
         *_rust(project),
         *_workflow(project),
@@ -111,6 +130,21 @@ def _copied(project: Project) -> list[Target]:
         for source in sources
         if RUST_DIRECTORY not in source.parents and source not in skipped
     ]
+
+
+# Each crate has its own `Cargo.lock`, so each crate's folder is
+# listed. A crate in a submodule is updated in its own repository.
+def _dependabot(project: Project) -> Target:
+    content = read_text(TEMPLATES_DIRECTORY / f"{DEPENDABOT.name}.template")
+    crates = ", ".join(f'"/{crate}"' for crate in project.all_crates)
+
+    if crates:
+        content += DEPENDABOT_ENTRY.format(ecosystem="cargo", directories=crates, group="crates")
+
+    if (project.root / NPM_MANIFEST).is_file():
+        content += DEPENDABOT_ENTRY.format(ecosystem="npm", directories='"/"', group="packages")
+
+    return Target(project.root / DEPENDABOT, content)
 
 
 # rust-analyzer only looks for a Cargo.toml at the root and one folder below it, which

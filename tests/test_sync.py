@@ -314,3 +314,30 @@ def test_overriding_a_file_sync_does_not_write_is_an_error(tmp_path: Path) -> No
 
     with pytest.raises(ProjectError, match="does not write: .github/ISSUE_TEMPLATE/bug-report.yml"):
         targets(load_project(tmp_path))
+
+
+def dependabot(root: Path) -> str:
+    return next(target.content for target in targets(load_project(root)) if target.path.name == "dependabot.yml")
+
+
+def test_dependabot_updates_only_the_actions_without_crates_or_packages(tmp_path: Path) -> None:
+    config = dependabot(make_project(tmp_path))
+
+    assert "package-ecosystem: github-actions" in config
+    assert "cargo" not in config
+    assert "npm" not in config
+
+
+def test_dependabot_updates_each_crate_in_its_own_folder(tmp_path: Path) -> None:
+    make_project(tmp_path, config='year = 2026\ncrates = ["modules/native"]\ntest_crates = ["test_module"]\n')
+    write_text(tmp_path / "modules" / "native" / "Cargo.toml", '[package]\nname = "native"\n')
+    write_text(tmp_path / "test_module" / "Cargo.toml", '[package]\nname = "test_module"\n')
+
+    assert 'package-ecosystem: cargo\n      directories: ["/modules/native", "/test_module"]' in dependabot(tmp_path)
+
+
+def test_dependabot_updates_npm_packages_where_there_is_a_package_json(tmp_path: Path) -> None:
+    make_project(tmp_path, manifest=None, config='name = "Site"\ntagline = "A site"\nyear = 2026\n')
+    write_text(tmp_path / "package.json", "{}\n")
+
+    assert 'package-ecosystem: npm\n      directories: ["/"]' in dependabot(tmp_path)
