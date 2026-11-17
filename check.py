@@ -26,9 +26,9 @@ import threading
 import subprocess
 
 from pathlib import Path
-from typing import Callable
 from lib.blender import MINIMUM
 from dataclasses import dataclass
+from collections.abc import Callable
 from lib.changelog import latest_version
 from concurrent.futures import ThreadPoolExecutor
 from lib.native import host_platform, project_platforms

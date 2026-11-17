@@ -36,7 +36,7 @@ def jobs(workflow: str) -> dict[str, str]:
     starts = list(JOB.finditer(section))
     ends = [match.start() for match in starts[1:]] + [len(section)]
 
-    return {match.group("name"): section[match.end() : end] for match, end in zip(starts, ends)}
+    return {match.group("name"): section[match.end() : end] for match, end in zip(starts, ends, strict=True)}
 
 
 def declared_secrets(workflow: str) -> set[str]:

@@ -21,6 +21,7 @@ import io
 import ast
 import tokenize
 
+from itertools import pairwise
 from collections import defaultdict
 from collections.abc import Iterable, Iterator
 
@@ -262,7 +263,7 @@ def _clauses(tokens: list[tokenize.TokenInfo]) -> list[list[tokenize.TokenInfo]]
 
     bounds = [0, *starts, len(tokens)]
 
-    return [tokens[start:end] for start, end in zip(bounds, bounds[1:])]
+    return [tokens[start:end] for start, end in pairwise(bounds)]
 
 
 def _wrap_clauses(

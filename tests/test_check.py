@@ -28,10 +28,10 @@ import threading
 import subprocess
 
 from pathlib import Path
-from typing import Callable
 from sync import write_text
 from lib.versions import Version
 from lib.exit_codes import SUCCESS
+from collections.abc import Callable
 from lib.project import load_project
 from lib.changelog import latest_version
 from check import check_versions, version_sources

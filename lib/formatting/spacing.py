@@ -22,8 +22,8 @@ import ast
 import tokenize
 
 from enum import Enum
-from typing import Iterator
 from dataclasses import dataclass
+from collections.abc import Iterator
 
 from .shared import FIRST_LINE, NESTED_BLANK_LINES, TOP_LEVEL_BLANK_LINES, Problem, StepResult, unchanged
 

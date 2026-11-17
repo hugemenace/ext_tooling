@@ -27,9 +27,10 @@ import tempfile
 import traceback
 import addon_utils
 
+from typing import Any
 from pathlib import Path
-from typing import Any, Callable
 from dataclasses import dataclass
+from collections.abc import Callable
 from collections.abc import Iterator
 
 
@@ -381,7 +382,7 @@ def _same(expected: Any, actual: Any) -> bool:
         if not isinstance(expected, list) or not isinstance(actual, list) or len(expected) != len(actual):
             return False
 
-        return all(_same(*pair) for pair in zip(expected, actual))
+        return all(_same(*pair) for pair in zip(expected, actual, strict=True))
 
     if isinstance(expected, float) or isinstance(actual, float):
         return math.isclose(expected, actual, rel_tol=TOLERANCE, abs_tol=TOLERANCE)

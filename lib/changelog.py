@@ -58,7 +58,7 @@ def latest_version(changelog: str) -> Version | None:
 def released_notes(changelog: str, version: Version) -> str | None:
     headings = list(SECTION_VERSION.finditer(changelog))
 
-    for heading, following in zip(headings, [*headings[1:], None]):
+    for heading, following in zip(headings, [*headings[1:], None], strict=True):
         if parse_version(heading.group("version")) == version:
             end = following.start() if following is not None else len(changelog)
 

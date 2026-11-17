@@ -192,7 +192,7 @@ def main() -> int:
 
         return FAILURE
 
-    for name, binary in zip(VARIABLES, binaries):
+    for name, binary in zip(VARIABLES, binaries, strict=True):
         print(f"{name}={binary}")
 
     return SUCCESS

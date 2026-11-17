@@ -690,7 +690,7 @@ def _rebound(value: Any, original: type, copy: type) -> Any:
 
     cells = tuple(
         CellType(copy) if name == "__class__" and cell.cell_contents is original else cell
-        for name, cell in zip(value.__code__.co_freevars, value.__closure__ or ())
+        for name, cell in zip(value.__code__.co_freevars, value.__closure__ or (), strict=True)
     )
     function = FunctionType(value.__code__, value.__globals__, value.__name__, value.__defaults__, cells)
     function.__kwdefaults__ = value.__kwdefaults__
