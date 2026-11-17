@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.27.0 — 2026-11-17
+
+### Features
+
+- Load each native module on the runner that built it, so a broken binary cannot be published
+- Note a submodule that is behind its latest release
+- Install the pinned cargo-audit and cargo-about
+- Audit each crate for known vulnerabilities
+- Open Dependabot updates for crates and npm packages
+- Ship the licences of the crates linked into each native module
+- Require X | None, collections.abc imports and an explicit strictness for zip
+- Add an operator sweep that finds exceptions operators let escape when run from a script
+
+### Bug Fixes
+
+- Reject a misspelt key in ext.toml
+
 ## 1.26.0 — 2026-11-16
 
 ### Features
