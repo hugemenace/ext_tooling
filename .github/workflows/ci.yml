@@ -46,6 +46,7 @@ jobs:
     # the branch's run is skipped. Pull requests and manual runs have no head commit, so they always run.
     if: github.ref_type == 'tag' || !startsWith(github.event.head_commit.message, 'chore(release):')
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     outputs:
       tooling: ${{ steps.plan.outputs.tooling }}
       publish: ${{ steps.plan.outputs.publish }}
@@ -99,13 +100,7 @@ jobs:
           fi
 
           blender=$(python "$tooling/install_blender.py" --needed)
-
-          # A repository whose tooling predates `install_slangc.py` cannot pin slangc.
-          if [ -f "$tooling/install_slangc.py" ]; then
-            slangc=$(python "$tooling/install_slangc.py" --needed)
-          else
-            slangc=false
-          fi
+          slangc=$(python "$tooling/install_slangc.py" --needed)
 
           if [ -n "$VERSION" ]; then
             publish=prerelease
@@ -211,7 +206,6 @@ jobs:
           path: ${{ runner.tool_cache }}/blender-archives
           key: blender-${{ hashFiles(format('{0}/lib/blender.py', env.TOOLING)) }}
 
-      # A repository whose tooling predates `--archives` cannot keep the archives.
       - name: Install Blender
         if: needs.plan.outputs.blender == 'true'
         run: |
@@ -219,12 +213,8 @@ jobs:
           sudo apt-get install --yes --quiet --no-install-recommends \
             libgl1 libsm6 libx11-6 libxext6 libxfixes3 libxi6 libxkbcommon0 libxrender1
 
-          options=()
-          if grep --quiet -- "--archives" "$TOOLING/install_blender.py"; then
-            options=(--archives "$RUNNER_TOOL_CACHE/blender-archives")
-          fi
-
-          python "$TOOLING/install_blender.py" --into "$RUNNER_TOOL_CACHE/blender" "${options[@]}" >> "$GITHUB_ENV"
+          python "$TOOLING/install_blender.py" --into "$RUNNER_TOOL_CACHE/blender" \
+            --archives "$RUNNER_TOOL_CACHE/blender-archives" >> "$GITHUB_ENV"
 
       # The builds use the committed shader output, so only the checks need slangc.
       - name: Install slangc
@@ -239,28 +229,26 @@ jobs:
       - name: Check
         run: python "$TOOLING/check.py"
 
-      # Only a formal release sends its usage stats to the production service. Every other build, including a
-      # prerelease, sends them to staging. A repository whose tooling predates the flag cannot mark its zips.
+      # Only a formal release sends its usage stats to the production service.
+      # Every other build, including a prerelease, sends them to staging.
       - name: Package
         if: env.PUBLISH != '' && needs.plan.outputs.extension == 'true'
         run: |
           if [ "$PUBLISH" = prerelease ]; then
             python "$TOOLING/package.py" --version "$VERSION" --rev "$REV"
-          elif grep --quiet -- "--formal-release" "$TOOLING/package.py"; then
-            python "$TOOLING/package.py" --formal-release
           else
-            python "$TOOLING/package.py"
+            python "$TOOLING/package.py" --formal-release
           fi
 
-      # The usage stats service only counts the operators and menus a published version registers, so the release
-      # carries their names. A theme registers nothing, and a repository whose tooling predates the list has none.
+      # The usage stats service only counts the operators and menus a published version
+      # registers, so the release carries their names. A theme registers nothing.
       - name: List the names the usage stats count
         if: env.PUBLISH != '' && needs.plan.outputs.addon == 'true'
         run: |
-          if [ "$PUBLISH" = release ] && [ -f "$TOOLING/allowlist.py" ]; then
-            python "$TOOLING/allowlist.py"
-          elif [ "$PUBLISH" = prerelease ] && grep --quiet -- "--version" "$TOOLING/allowlist.py" 2>/dev/null; then
+          if [ "$PUBLISH" = prerelease ]; then
             python "$TOOLING/allowlist.py" --version "$VERSION"
+          else
+            python "$TOOLING/allowlist.py"
           fi
 
       - name: Write the release notes

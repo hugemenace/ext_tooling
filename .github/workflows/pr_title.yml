@@ -25,6 +25,7 @@ jobs:
   title:
     name: Title
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     env:
       APP_ID: ${{ secrets.HM_APP_ID }}
     steps:

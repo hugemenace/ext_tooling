@@ -119,3 +119,27 @@ def test_only_the_publish_job_can_write_to_this_repository() -> None:
     assert "actions/checkout" not in publish
     assert "python" not in publish
     assert "needs: [plan, publish]" in workflow_jobs["dispatch"]
+
+
+# Every repository pins a tooling release that has each script and option the workflow
+# calls, so the workflow calls them directly instead of checking for them first.
+def test_the_workflow_does_not_check_which_tooling_release_it_runs_with() -> None:
+    workflow = WORKFLOW.read_text("utf-8")
+
+    assert "predates" not in workflow
+    assert "grep --quiet --" not in workflow
+    assert '[ -f "$tooling/install_slangc.py" ]' not in workflow
+
+
+def test_every_job_has_a_timeout() -> None:
+    for path in (WORKFLOW, TITLE_WORKFLOW):
+        for name, body in jobs(path.read_text("utf-8")).items():
+            assert "timeout-minutes:" in body, name
+
+
+def test_only_a_pull_request_cancels_its_older_run() -> None:
+    template = TEMPLATE.read_text("utf-8")
+    group = "github.event_name == 'pull_request' && format('ci-{0}', github.ref) || github.run_id"
+
+    assert f"group: ${{{{ {group} }}}}" in template
+    assert "cancel-in-progress: true" in template
