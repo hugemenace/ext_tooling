@@ -121,7 +121,7 @@ def current_build(project: Project, version: str | None, rev: int | None, formal
     if head.returncode != 0:
         raise PackageError("Nothing is committed yet, and a build takes its date and hash from the last commit")
 
-    timestamp =int(_git(project.root, "log", "-1", "--format=%ct").strip())
+    timestamp = int(_git(project.root, "log", "-1", "--format=%ct").strip())
     committed = max(datetime.datetime.fromtimestamp(timestamp, datetime.timezone.utc), ZIP_EPOCH)
     date_time = (committed.year, committed.month, committed.day, committed.hour, committed.minute, committed.second)
     source_version = parse_version(version) if version else manifest_version(_read(project.root / MANIFEST))
