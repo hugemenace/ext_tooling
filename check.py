@@ -37,6 +37,7 @@ from package import PackageError, package, current_build
 from lib.commits import latest_stable_tag, remote_stable_tags
 from lib.smoke import SmokeError, smoke_test, theme_smoke_test
 from lib.project import Project, ProjectError, load_project, submodule_paths
+from lib.cargo_tools import CARGO_AUDIT, CargoToolError, tool_command, audit_command
 from lib.versions import (
     Version, VersionError, cargo_version, parse_version, manifest_version, metadata_version, cargo_lock_version,
     cargo_package_name,
@@ -97,11 +98,17 @@ def check_rust(project: Project) -> Outcome:
     if not project.all_crates:
         return Outcome("skip", "no crates in ext.toml")
 
+    try:
+        audit = audit_command(tool_command(CARGO_AUDIT))
+    except CargoToolError as error:
+        return Outcome("fail", str(error))
+
     # With `--locked`, cargo fails rather than choose crate versions that `Cargo.lock` does not pin.
     commands = [
         ["cargo", "fmt", "--check"],
         ["cargo", "clippy", "--locked", "--all-targets", "--quiet", "--", "--deny", "warnings"],
         ["cargo", "test", "--locked", "--no-default-features", "--quiet"],
+        audit,
     ]
     outcomes = [_commands(project.root / crate, commands) for crate in project.all_crates]
     failures = [outcome.detail for outcome in outcomes if outcome.status == "fail"]

@@ -21,6 +21,7 @@ import os
 import sys
 import time
 import check
+import shutil
 import pytest
 import zipfile
 import threading
@@ -35,6 +36,7 @@ from lib.project import load_project
 from lib.changelog import latest_version
 from check import check_versions, version_sources
 from lib.smoke import smoke_test, theme_smoke_test
+from lib.cargo_tools import IGNORED_ADVISORIES, audit_command
 
 
 MANIFEST = 'schema_version = "1.0.0"\nid = "demo"\nversion = "1.2.0"\nname = "Demo"\ntagline = "A demo"\n'
@@ -428,3 +430,21 @@ def test_a_submodule_whose_remote_cannot_be_read_is_skipped(tmp_path: Path) -> N
     git(root / "tooling", "remote", "set-url", "origin", str(tmp_path / "missing"))
 
     assert check.check_submodules(load_project(root)).status == "skip"
+
+
+def test_the_audit_ignores_only_the_listed_advisories() -> None:
+    command = audit_command("/tools/cargo-audit")
+
+    assert command[:4] == ["/tools/cargo-audit", "audit", "--file", "Cargo.lock"]
+    assert command[4:] == [argument for advisory in IGNORED_ADVISORIES for argument in ("--ignore", advisory)]
+
+
+def test_the_rust_check_fails_if_cargo_audit_is_not_installed(project: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def which(name: str) -> None:
+        return None
+
+    monkeypatch.setattr(shutil, "which", which)
+    outcome = check.check_rust(load_project(project))
+
+    assert outcome.status == "fail"
+    assert "cargo-audit 0.22.2 is not on PATH" in outcome.detail
