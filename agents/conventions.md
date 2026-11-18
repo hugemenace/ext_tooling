@@ -74,6 +74,7 @@ Run these from the repository root. In `ext_tooling` itself the scripts are at t
 | Build the native modules for this machine, or load each one built for it and print its version | `python tooling/build_native.py [--platform <name> \| --load]` |
 | Build the extension zips into `dist/` | `python tooling/package.py [--platform <name>] [--combined]` |
 | Write the operators and menus the extension registers, the names its usage stats can count, to `dist/allowlist.json` | `python tooling/allowlist.py` |
+| Write the operators, panels, menus, settings, preferences and keymaps the extension registers, which its reference docs are built from, to `dist/docs.json` | `python tooling/docs.py` |
 | Release | `python tooling/release.py [patch \| minor \| major \| X.Y.Z] [--dry-run] [--yes] [--push]` |
 | Print a version's changelog section, or a preview of it before release | `python tooling/release.py X.Y.Z --notes` |
 

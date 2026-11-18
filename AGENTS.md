@@ -16,6 +16,7 @@ ext_tooling/
 │   ├── formatting/               one module per format.py step
 │   ├── smoke_blender.py          runs inside Blender, for the smoke test of an extension with code
 │   ├── smoke_theme_blender.py    runs inside Blender, for a theme's smoke test
+│   ├── docs_blender.py           runs inside Blender, for the reference docs.py writes
 │   ├── blender_session.py        installs an extension's working tree and runs test scripts in Blender, for pytest
 │   └── blender_scenes.py         runs inside Blender, the helpers those test scripts use
 ├── configs/                      files sync.py copies as they are; configs/rust/ holds the crates' configs, and
@@ -36,7 +37,7 @@ ext_tooling/
 ## Rules for This Repository
 
 - **Commands run from the root**, without `tooling/`: `python check.py`, `python format.py`.
-- **Standard library only.** The scripts run before `.venv` exists, and in CI on a bare Python. Never import a third-party package from a script or from `lib/`. Only `lib/smoke_blender.py`, `lib/smoke_theme_blender.py` and `lib/blender_scenes.py` import `bpy`, and they only run inside Blender.
+- **Standard library only.** The scripts run before `.venv` exists, and in CI on a bare Python. Never import a third-party package from a script or from `lib/`. Only `lib/smoke_blender.py`, `lib/smoke_theme_blender.py`, `lib/allowlist_blender.py`, `lib/docs_blender.py` and `lib/blender_scenes.py` import `bpy`, and they only run inside Blender.
 - **Scripts stay thin.** Argument parsing and printing go in the script, and the logic goes in `lib/` or in plain functions the tests can call.
 - **Exit codes** come from `lib/exit_codes.py`: `SUCCESS`, `FAILURE` for a failed check or build, `USAGE_ERROR` for bad arguments or setup.
 - **Errors** are raised as the module's own exception type and printed by `main` as `<script>: <message>` on stderr, with no traceback.

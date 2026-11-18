@@ -554,13 +554,23 @@ class LayoutRecorder:
     _where: str
     _items: list[Any] | None
     _settings: dict[str, Any]
+    _active_indices: set[tuple[str, str]] | None
 
-    def __init__(self, context: Any, problems: list[str], where: str, items: list[Any] | None = None) -> None:
+    # `active_indices` collects the setting that holds each list's active item, as its property group and name.
+    def __init__(
+        self,
+        context: Any,
+        problems: list[str],
+        where: str,
+        items: list[Any] | None = None,
+        active_indices: set[tuple[str, str]] | None = None,
+    ) -> None:
         self.__dict__["_context"] = context
         self.__dict__["_problems"] = problems
         self.__dict__["_where"] = where
         self.__dict__["_items"] = items
         self.__dict__["_settings"] = {}
+        self.__dict__["_active_indices"] = active_indices
 
     def __getattr__(self, name: str) -> Any:
         if name in NESTING_METHODS:
@@ -581,7 +591,7 @@ class LayoutRecorder:
     # A nested layout starts with the `operator_context` of its parent, as it does in Blender.
     def _nested(self, method: str, *arguments: Any, **options: Any) -> "LayoutRecorder":
         items: list[Any] | None = None if self._items is None else []
-        layout = LayoutRecorder(self._context, self._problems, self._where, items)
+        layout = LayoutRecorder(self._context, self._problems, self._where, items, self._active_indices)
 
         if "operator_context" in self.__dict__:
             layout.__dict__["operator_context"] = self.__dict__["operator_context"]
@@ -667,9 +677,12 @@ class LayoutRecorder:
         rows: list[Any] | None = None if self._items is None else []
         self._record({"template_list": list_type, "data": _rna_name(data), "property": name, "rows": rows})
 
+        if self._active_indices is not None and active_data is not None:
+            self._active_indices.add((active_data.bl_rna.identifier, active_name))
+
         for index, item in enumerate(getattr(data, name, ())):
             items: list[Any] | None = None if rows is None else []
-            layout = LayoutRecorder(self._context, self._problems, f"{list_type}[{index}]", items)
+            layout = LayoutRecorder(self._context, self._problems, f"{list_type}[{index}]", items, self._active_indices)
             drawer.draw_item(self._context, layout, data, item, 0, active_data, active_name, index)
 
             if rows is not None:

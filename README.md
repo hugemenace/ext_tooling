@@ -69,9 +69,10 @@ Run them from the repository root.
 | Build the native modules for this machine | `python tooling/build_native.py` |
 | Build the extension zips into `dist/` | `python tooling/package.py [--platform <name>]` |
 | Write the names the usage stats can count to `dist/allowlist.json` | `python tooling/allowlist.py` |
+| Write the extension's reference, for its docs, to `dist/docs.json` | `python tooling/docs.py` |
 | Release | `python tooling/release.py [patch \| minor \| major \| X.Y.Z] [--dry-run]` |
 
-Each script's `--help` lists the rest of its options. The smoke test, packaging and `allowlist.py` find Blender through the `BLENDER_MIN` and `BLENDER_LATEST` environment variables. On Linux, `python tooling/install_blender.py --into <folder>` downloads both builds, checks each against the digest pinned in `lib/blender.py`, and prints those variables. `--archives <folder>` keeps the downloads to reuse, and `python tooling/install_slangc.py --into <folder>` downloads the pinned `slangc` and prints the folder to add to `PATH`. A repository with a crate also needs cargo-audit, for the rust check, and cargo-about, which writes the third-party licence notices into each zip with a native module. `python tooling/install_cargo_tools.py --into <folder>` downloads both, checks each against the digest GitHub publishes, and prints the folders to add to `PATH`.
+Each script's `--help` lists the rest of its options. The smoke test, packaging, `allowlist.py` and `docs.py` find Blender through the `BLENDER_MIN` and `BLENDER_LATEST` environment variables. On Linux, `python tooling/install_blender.py --into <folder>` downloads both builds, checks each against the digest pinned in `lib/blender.py`, and prints those variables. `--archives <folder>` keeps the downloads to reuse, and `python tooling/install_slangc.py --into <folder>` downloads the pinned `slangc` and prints the folder to add to `PATH`. A repository with a crate also needs cargo-audit, for the rust check, and cargo-about, which writes the third-party licence notices into each zip with a native module. `python tooling/install_cargo_tools.py --into <folder>` downloads both, checks each against the digest GitHub publishes, and prints the folders to add to `PATH`.
 
 ### CI
 
