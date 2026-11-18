@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.28.0 — 2026-11-18
+
+### Features
+
+- Reject except Exception unless the catch is marked as deliberate
+
 ## 1.27.0 — 2026-11-17
 
 ### Features
