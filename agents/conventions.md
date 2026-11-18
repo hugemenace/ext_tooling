@@ -242,6 +242,7 @@ Ignore rules for one repository go in a `.gitignore` inside the folder they appl
 - **Operator results** are typed `-> OperatorResult`, from `common.operators`. It is the set of Blender's literal return values, so a typo such as `{"FINISH"}` fails the check.
 - **Optional types** are written `X | None`, never `Optional[X]`, and `Callable` and the other abstract types come from `collections.abc`, not `typing`. Ruff checks both. A quoted forward reference such as `"Object" | None` cannot be evaluated at runtime, so a module that needs one starts with `from __future__ import annotations`.
 - **`zip()`** always says whether its inputs must be the same length, with `strict=True` or `strict=False`. For neighbouring pairs, use `itertools.pairwise`.
+- **Catches** name the errors they expect, such as `except (OSError, ValueError)`. An operator method that must not let an unexpected error escape is decorated with `common.errors.reports_errors`, which reports the error and cancels the operator. `except Exception` is only for code that reports or records any error, such as `reports_errors` itself, and is marked `# noqa: BLE001` with a comment that says why. Ruff checks this.
 - **Optional values.** The stubs type many context members as optional.
   - Where Blender guarantees a value, narrow it with `assert value is not None`: `self.layout` in `draw`, or `context.scene` in an operator.
   - Where it can really be missing, such as `context.active_object`, check it in `poll` or with an `if`.

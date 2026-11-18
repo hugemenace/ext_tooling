@@ -895,10 +895,11 @@ def record_draw(cls: type, menu_editor: str = "VIEW_3D") -> dict[str, Any]:
     return {"state": state, "items": items, "settings": layout.recorded_settings(), "problems": problems}
 
 
+# Any error a draw function raises is recorded as its result, for the test to report.
 def _draw(draw: Callable[..., Any], *arguments: Any) -> str:
     try:
         draw(*arguments)
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001
         return f"{type(error).__name__}: {error}"
 
     return "drawn"
@@ -1076,11 +1077,12 @@ def drive_events(cls: type, events: Sequence[Event], draw: bool = False, **prope
     return run
 
 
+# Any error a draw handler raises is recorded as its result, for the test to report.
 def _draw_handler(function: Callable[..., Any], arguments: tuple[Any, ...]) -> Any:
     with recorded_drawing() as calls:
         try:
             function(*arguments)
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001
             return f"{type(error).__name__}: {error}"
 
     return calls

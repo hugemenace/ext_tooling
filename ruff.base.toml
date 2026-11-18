@@ -2,10 +2,11 @@ line-length = 120
 target-version = "py311"
 
 [lint]
-# `UP007` and `UP045` write an optional type as `X | None` rather than `Optional[X]`.
-# `UP035` imports names such as `Callable` from `collections.abc` rather than
-# `typing`. `B905` makes each `zip()` say whether its inputs must match in length.
-select = ["ANN", "F", "Q", "UP007", "UP035", "UP045", "B905"]
+# `UP007` and `UP045` write an optional type as `X | None` rather than `Optional[X]`. `UP035` imports names such
+# as `Callable` from `collections.abc` rather than `typing`. `B905` makes each `zip()` say whether its inputs must
+# match in length. `BLE001` rejects `except Exception`, so each catch names the errors it expects. A deliberate
+# broad catch, such as one that reports any error, is marked `# noqa: BLE001`, with a comment that says why.
+select = ["ANN", "F", "Q", "UP007", "UP035", "UP045", "B905", "BLE001"]
 ignore = ["ANN401"]
 
 [lint.flake8-quotes]
