@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.29.0 — 2026-11-19
+
+### Features
+
+- Add docs.py, which writes the reference an extension's docs are built from
+
 ## 1.28.0 — 2026-11-18
 
 ### Features
