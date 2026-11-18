@@ -53,10 +53,8 @@ CARGO_ABOUT = CargoTool(
 )
 CARGO_TOOLS = (CARGO_AUDIT, CARGO_ABOUT)
 
-# Both advisories are in pyo3 0.23, which every native module uses until the move to a
-# current pyo3. Neither is reachable, since no crate calls `PyString::from_object` or
-# `PyCFunction::new_closure`. Both can go once every crate is on pyo3 0.29 or later.
-IGNORED_ADVISORIES = ("RUSTSEC-2025-0020", "RUSTSEC-2026-0177")
+# An advisory that no crate can reach goes here, with a comment saying why it is not reachable.
+IGNORED_ADVISORIES: tuple[str, ...] = ()
 
 
 class CargoToolError(Exception):
