@@ -265,6 +265,16 @@ jobs:
             python "$TOOLING/allowlist.py"
           fi
 
+      # The extension repository builds each extension's reference docs from the release's `docs.json`.
+      - name: Write the reference for the docs
+        if: env.PUBLISH != '' && needs.plan.outputs.addon == 'true'
+        run: |
+          if [ "$PUBLISH" = prerelease ]; then
+            python "$TOOLING/docs.py" --version "$VERSION"
+          else
+            python "$TOOLING/docs.py"
+          fi
+
       - name: Write the release notes
         if: env.PUBLISH != ''
         run: |
