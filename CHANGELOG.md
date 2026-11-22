@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.29.1 — 2026-11-22
+
+Maintenance release.
+
 ## 1.29.0 — 2026-11-19
 
 ### Features
