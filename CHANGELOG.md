@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.30.0 — 2026-11-22
+
+### Features
+
+- Check the formatting of staged files in a pre-commit hook, and make bootstrap's --hook a separate action
+
 ## 1.29.1 — 2026-11-22
 
 Maintenance release.
