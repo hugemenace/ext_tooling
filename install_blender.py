@@ -23,11 +23,12 @@ import hashlib
 import tarfile
 import argparse
 import tempfile
+import http.client
 
 from pathlib import Path
 from lib.versions import Version
-from lib.downloads import open_url
 from lib.native import host_platform
+from lib.downloads import RETRY_DELAYS, open_url
 from lib.blender import LATEST, DIGESTS, MINIMUM
 from concurrent.futures import ThreadPoolExecutor
 from lib.project import ProjectError, load_project
@@ -35,6 +36,18 @@ from lib.exit_codes import SUCCESS, FAILURE, USAGE_ERROR
 
 
 RELEASES = "https://download.blender.org/release"
+
+# Huge Menace's copy of the archives comes first, then download.blender.org, then mirrors of it with the
+# same layout. Every archive is checked against its pinned digest, so any of these sources can serve it.
+SOURCES = (
+    "https://download.hugemenace.co/blender/release",
+    RELEASES,
+    "https://mirrors.ocf.berkeley.edu/blender/release",
+    "https://mirror.clarkson.edu/blender/release",
+    "https://ftp.nluug.nl/pub/graphics/blender/release",
+    "https://ftp.halifax.rwth-aachen.de/blender/release",
+)
+
 PLATFORM = "linux-x64"
 
 VARIABLES = {"BLENDER_MIN": MINIMUM, "BLENDER_LATEST": LATEST}
@@ -48,8 +61,8 @@ def build_name(version: Version) -> str:
     return f"blender-{version}-{PLATFORM}"
 
 
-def archive_url(version: Version) -> str:
-    return f"{RELEASES}/Blender{version.major}.{version.minor}/{build_name(version)}.tar.xz"
+def archive_urls(version: Version) -> list[str]:
+    return [f"{source}/Blender{version.major}.{version.minor}/{build_name(version)}.tar.xz" for source in SOURCES]
 
 
 def checksums_url(version: Version) -> str:
@@ -94,14 +107,32 @@ def install(version: Version, digest: str, directory: Path, archives: Path | Non
 
 def _download(version: Version, digest: str, archive: Path) -> None:
     archive.parent.mkdir(parents=True, exist_ok=True)
+    urls = archive_urls(version)
+    failures: list[str] = []
 
+    # If download.blender.org refuses a CI runner's address, every retry comes from that same
+    # address. So each source is tried once, and only the last source is retried after a pause.
+    for url in urls:
+        print(f"Downloading {url}", file=sys.stderr, flush=True)
+
+        try:
+            _download_from(url, digest, archive, RETRY_DELAYS if url == urls[-1] else ())
+
+            return
+        except (InstallError, OSError, http.client.HTTPException) as error:
+            print(f"{url} failed ({error})", file=sys.stderr, flush=True)
+            failures.append(f"{url}: {error}")
+
+    raise InstallError(f"{archive.name} couldn't be downloaded from any source:\n" + "\n".join(failures))
+
+
+def _download_from(url: str, digest: str, archive: Path, retry_delays: tuple[float, ...]) -> None:
     # The download is written to another file and only renamed to the archive's name
     # once it matches the digest, so a partial or wrong download is never kept.
     partial = archive.with_name(f"{archive.name}.part")
-    print(f"Downloading {archive_url(version)}", file=sys.stderr, flush=True)
 
     try:
-        with open_url(archive_url(version)) as response, partial.open("wb") as file:
+        with open_url(url, retry_delays=retry_delays) as response, partial.open("wb") as file:
             shutil.copyfileobj(response, file)
 
         if _file_digest(partial) != digest:
