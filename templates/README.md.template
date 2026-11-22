@@ -75,14 +75,15 @@ Report bugs and request features on the [issue tracker](https://github.com/hugem
 ```
 git clone --recursive https://github.com/hugemenace/{repository}.git
 cd {repository}
+python tooling/bootstrap.py
 python tooling/bootstrap.py --hook
 python tooling/check.py
 ```
 
-<!-- ext_tooling: no submodules, and the scripts are at the root, so `git clone` and `python bootstrap.py --hook`. -->
+<!-- ext_tooling: no submodules, and the scripts are at the root, so `git clone`, `python bootstrap.py` and `python bootstrap.py --hook`. -->
 
 - `--recursive` checks out the submodules: `tooling/`, the shared tooling, and `common/`, the code the extensions share. In a clone made without it, run `git submodule update --init`.
-- `bootstrap.py` needs Python 3.14, the version CI uses. It creates `.venv` with the development dependencies, and `--hook` installs a hook that checks commit messages.
+- `bootstrap.py` needs Python 3.14, the version CI uses. It creates `.venv` with the development dependencies. Then `--hook` installs git hooks that check the formatting of the staged files and the commit message before each commit.
 - `check.py` runs every check a release needs. The smoke test needs `BLENDER_MIN` and `BLENDER_LATEST` set to Blender 4.5.0 and the latest release. Leave it out with `--skip smoke`.
 
 <!-- Extensions with a native module: building it needs rustup, which installs the Rust release that `rust-toolchain.toml` pins, and `python tooling/build_native.py` builds it for this machine. -->

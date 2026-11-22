@@ -55,21 +55,33 @@ def python_version(python: str) -> tuple[int, int]:
     return int(major), int(minor)
 
 
-def install_hook(project: Project) -> Path:
-    hooks = subprocess.run(
+# The hooks run the tools in `.venv`, so they are only installed once `.venv` is set up.
+def install_hooks(project: Project) -> list[Path]:
+    if not project.venv_executable("python").is_file():
+        raise ProjectError(f"{project.root / '.venv'} isn't set up; run bootstrap.py without --hook first")
+
+    folder = subprocess.run(
         ["git", "rev-parse", "--git-path", "hooks"],
         cwd=project.root,
         check=True,
         capture_output=True,
         text=True,
     ).stdout.strip()
-    hook = project.root / hooks / "commit-msg"
     python = project.venv_executable("python").relative_to(project.root).as_posix()
-    hook.parent.mkdir(parents=True, exist_ok=True)
-    hook.write_text(f'#!/bin/sh\nexec {python} "{project.tooling_path}/commit_msg.py" "$1"\n', encoding="utf-8")
-    os.chmod(hook, HOOK_MODE)
+    commands = {
+        "pre-commit": f'{python} "{project.tooling_path}/format.py" --staged',
+        "commit-msg": f'{python} "{project.tooling_path}/commit_msg.py" "$1"',
+    }
+    hooks: list[Path] = []
 
-    return hook
+    for name, command in commands.items():
+        hook = project.root / folder / name
+        hook.parent.mkdir(parents=True, exist_ok=True)
+        hook.write_text(f"#!/bin/sh\nexec {command}\n", encoding="utf-8")
+        os.chmod(hook, HOOK_MODE)
+        hooks.append(hook)
+
+    return hooks
 
 
 def bootstrap(project: Project, python: str, recreate: bool) -> None:
@@ -98,9 +110,14 @@ def bootstrap(project: Project, python: str, recreate: bool) -> None:
 
 def _parse_arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Set up the development environment in .venv.")
-    parser.add_argument("--python", default=sys.executable, help="The interpreter to create .venv with.")
-    parser.add_argument("--recreate", action="store_true", help="Delete and recreate .venv.")
-    parser.add_argument("--hook", action="store_true", help="Install the commit-msg hook that checks commit messages.")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--python", default=sys.executable, help="The interpreter to create .venv with.")
+    mode.add_argument("--recreate", action="store_true", help="Delete and recreate .venv.")
+    mode.add_argument(
+        "--hook",
+        action="store_true",
+        help="Only install the git hooks that check formatting and commit messages, once .venv is set up.",
+    )
 
     return parser.parse_args()
 
@@ -114,6 +131,19 @@ def main() -> int:
         print(f"bootstrap: {error}", file=sys.stderr)
 
         return USAGE_ERROR
+
+    if arguments.hook:
+        try:
+            hooks = install_hooks(project)
+        except ProjectError as error:
+            print(f"bootstrap: {error}", file=sys.stderr)
+
+            return USAGE_ERROR
+
+        for hook in hooks:
+            print(f"Installed {hook}")
+
+        return SUCCESS
 
     version = python_version(arguments.python)
 
@@ -133,9 +163,6 @@ def main() -> int:
         print(f"bootstrap: command failed with exit code {error.returncode}", file=sys.stderr)
 
         return FAILURE
-
-    if arguments.hook:
-        print(f"Installed {install_hook(project)}")
 
     print(f"Ready: {project.root / '.venv'} is set up.")
 

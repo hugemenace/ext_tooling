@@ -54,7 +54,7 @@ Every repository behind [Huge Menace's extensions](https://extensions.hugemenace
 
    Any other key is an error, so a misspelt key cannot be ignored.
 
-3. Run `python tooling/sync.py` to copy in the shared configs and the CI workflow, then `python tooling/bootstrap.py --hook` to set up `.venv`.
+3. Run `python tooling/sync.py` to copy in the shared configs and the CI workflow, then `python tooling/bootstrap.py` to set up `.venv` and `python tooling/bootstrap.py --hook` to add the git hooks.
 
 ### Commands
 
@@ -62,9 +62,9 @@ Run them from the repository root.
 
 | Task | Command |
 |---|---|
-| Set up `.venv`; `--hook` adds the commit-message hook | `python tooling/bootstrap.py [--hook]` |
+| Set up `.venv`; `--hook` only adds the git hooks that check formatting and commit messages | `python tooling/bootstrap.py [--hook]` |
 | Update the shared configs | `python tooling/sync.py [--check]` |
-| Format | `python tooling/format.py [--check \| --diff] [paths…]` |
+| Format | `python tooling/format.py [--check \| --diff \| --staged] [paths…]` |
 | Run every check | `python tooling/check.py [--only <checks> \| --skip <checks>]` |
 | Build the native modules for this machine | `python tooling/build_native.py` |
 | Build the extension zips into `dist/` | `python tooling/package.py [--platform <name>]` |
@@ -98,12 +98,13 @@ Report bugs and request features on the [issue tracker](https://github.com/hugem
 ```
 git clone https://github.com/hugemenace/ext_tooling.git
 cd ext_tooling
+python bootstrap.py
 python bootstrap.py --hook
 python check.py
 ```
 
 - Here the scripts are at the repository root, so the commands drop `tooling/`.
-- `bootstrap.py` needs Python 3.14, the version CI uses. It creates `.venv` with the development dependencies, and `--hook` installs a hook that checks commit messages.
+- `bootstrap.py` needs Python 3.14, the version CI uses. It creates `.venv` with the development dependencies. Then `--hook` installs git hooks that check the formatting of the staged files and the commit message before each commit.
 - `check.py` runs every check a release needs.
 - `pin_requirements.py` writes the hashes in `requirements-dev.txt`, after a version there is changed.
 

@@ -64,9 +64,9 @@ Run these from the repository root. In `ext_tooling` itself the scripts are at t
 
 | Task | Command |
 |---|---|
-| Create `.venv` (Python 3.14, as CI uses) and install the dev dependencies; `--hook` adds the commit-message hook | `python tooling/bootstrap.py [--hook]` |
+| Create `.venv` (Python 3.14, as CI uses) and install the dev dependencies; `--hook` only adds the git hooks that check formatting and commit messages | `python tooling/bootstrap.py [--hook]` |
 | Update the shared configs | `python tooling/sync.py [--check]` |
-| Format | `python tooling/format.py [--check \| --diff] [--only <steps>] [paths…]` |
+| Format | `python tooling/format.py [--check \| --diff \| --staged] [--only <steps>] [paths…]` |
 | Run every check | `python tooling/check.py [--only <checks> \| --skip <checks>]` |
 | Install the minimum and latest Blender (Linux), printing their variables | `python tooling/install_blender.py --into <folder>` |
 | Install the `slangc` that `ext.toml` pins (Linux), printing its folder | `python tooling/install_slangc.py --into <folder>` |

@@ -59,6 +59,9 @@ FORMATTED_SUFFIXES = set().union(*STEP_SUFFIXES.values())
 
 TEMPLATE_SUFFIX = ".template"
 
+# A symlink or a submodule has no source of its own in the index, so only regular files are formatted.
+REGULAR_FILE_MODES = {"100644", "100755"}
+
 
 @dataclass(frozen=True)
 class Settings:
@@ -145,10 +148,55 @@ def candidate_files(root: Path, paths: list[Path]) -> list[Path]:
     return sorted(file for file in files if format_suffix(file) in FORMATTED_SUFFIXES and file.is_file())
 
 
+# The index can hold a different version of a file than the working tree, so this returns each staged file
+# with the id of its staged blob, for the pre-commit hook to check the version that will be committed.
+def staged_files(root: Path) -> list[tuple[Path, str]]:
+    changed = _git(root, "diff", "--cached", "--name-only", "--no-renames", "--diff-filter=AMT", "-z")
+    names = {name for name in changed.split("\0") if name}
+    files: list[tuple[Path, str]] = []
+
+    for entry in _git(root, "ls-files", "--stage", "-z").split("\0"):
+        if not entry:
+            continue
+
+        details, name = entry.split("\t", 1)
+        mode, blob, _ = details.split(" ")
+
+        if name in names and mode in REGULAR_FILE_MODES and format_suffix(Path(name)) in FORMATTED_SUFFIXES:
+            files.append((root / name, blob))
+
+    return sorted(files)
+
+
+# `git cat-file --batch` writes each blob as a `<id> blob <size>` line, the blob's bytes and a newline.
+def staged_sources(root: Path, blobs: list[str]) -> list[str]:
+    request = "".join(f"{blob}\n" for blob in blobs).encode()
+    output = subprocess.run(["git", "cat-file", "--batch"], cwd=root, input=request, capture_output=True, check=True)
+    sources: list[str] = []
+    position = 0
+
+    for _ in blobs:
+        header_end = output.stdout.index(b"\n", position)
+        size = int(output.stdout[position:header_end].split()[-1])
+        start = header_end + 1
+        sources.append(output.stdout[start : start + size].decode("utf-8"))
+        position = start + size + 1
+
+    return sources
+
+
+def _git(root: Path, *arguments: str) -> str:
+    return subprocess.run(["git", *arguments], cwd=root, check=True, capture_output=True, text=True).stdout
+
+
 def _format_file(path: Path, settings: Settings) -> Outcome:
     with path.open(encoding="utf-8", newline="") as file:
         original = file.read()
 
+    return _format_text(path, original, settings)
+
+
+def _format_text(path: Path, original: str, settings: Settings) -> Outcome:
     formatted, problems = format_source(original, path, settings)
 
     return Outcome(path, original, formatted, problems)
@@ -183,6 +231,11 @@ def _parse_arguments() -> argparse.Namespace:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="Change nothing; fail if any file would change.")
     mode.add_argument("--diff", action="store_true", help="Change nothing; print what would change.")
+    mode.add_argument(
+        "--staged",
+        action="store_true",
+        help="Change nothing; fail if the staged version of any staged file would change, as the pre-commit hook does.",
+    )
     parser.add_argument("--only", help=f"Comma-separated steps to run, from: {', '.join(STEPS)}.")
     parser.add_argument("paths", nargs="*", type=Path, help="Files or folders to format. Defaults to all of them.")
 
@@ -199,9 +252,16 @@ def main() -> int:
 
         return USAGE_ERROR
 
+    if arguments.staged and arguments.paths:
+        print("format: --staged checks every staged file, so it takes no paths", file=sys.stderr)
+
+        return USAGE_ERROR
+
     try:
         project = load_project()
-        files = candidate_files(project.root, [path.resolve() for path in arguments.paths])
+        staged = staged_files(project.root) if arguments.staged else []
+        paths = [path.resolve() for path in arguments.paths]
+        files = [path for path, _ in staged] if arguments.staged else candidate_files(project.root, paths)
         settings = _settings(project, steps, files)
     except ProjectError as error:
         print(f"format: {error}", file=sys.stderr)
@@ -209,9 +269,14 @@ def main() -> int:
         return USAGE_ERROR
 
     with ThreadPoolExecutor(max_workers=os.cpu_count()) as executor:
-        outcomes = list(executor.map(_format_file, files, [settings] * len(files)))
+        if arguments.staged:
+            sources = staged_sources(project.root, [blob for _, blob in staged])
+            outcomes = list(executor.map(_format_text, files, sources, [settings] * len(files)))
+        else:
+            outcomes = list(executor.map(_format_file, files, [settings] * len(files)))
 
     changed = [outcome for outcome in outcomes if outcome.changed]
+    checking = arguments.check or arguments.staged
     problem_count = 0
 
     for outcome in outcomes:
@@ -225,7 +290,7 @@ def main() -> int:
                 f"b/{relative}",
             )
             sys.stdout.writelines(diff)
-        elif outcome.changed and arguments.check:
+        elif outcome.changed and checking:
             print(f"Would reformat {relative}")
         elif outcome.changed:
             with outcome.path.open("w", encoding="utf-8", newline="") as file:
@@ -237,10 +302,16 @@ def main() -> int:
             print(f"{relative}:{problem.line}: {step}: {problem.message}")
             problem_count += 1
 
-    verb = "formatted" if not (arguments.check or arguments.diff) else "would change"
+    # The summary goes to stderr, so stdout is flushed first to print the file names above it.
+    sys.stdout.flush()
+    verb = "formatted" if not (checking or arguments.diff) else "would change"
     print(f"{len(files)} files checked, {len(changed)} {verb}, {problem_count} problems", file=sys.stderr)
 
-    if problem_count or (changed and (arguments.check or arguments.diff)):
+    if arguments.staged and (problem_count or changed):
+        command = f"python {project.tooling_path}/format.py"
+        print(f"Run `{command}`, fix any problems it reports and stage the changes", file=sys.stderr)
+
+    if problem_count or (changed and (checking or arguments.diff)):
         return FAILURE
 
     return SUCCESS
