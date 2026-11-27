@@ -185,8 +185,8 @@ def test_the_build_matrix_gives_each_platform_its_runner(extension: Path) -> Non
         build_matrix(project, "linux-arm64")
 
 
-# A test crate is only for this repository's tests, which only run on Linux.
-def test_a_test_crate_is_built_only_on_linux_and_never_from_a_submodule(extension: Path) -> None:
+# A test crate is only for this repository's tests, which load it on the machine they run on.
+def test_a_test_crate_is_built_only_for_this_machine_and_never_from_a_submodule(extension: Path) -> None:
     config = (extension / "ext.toml").read_text(encoding="utf-8")
     write_text(extension / "ext.toml", config + 'test_crates = ["tests/native"]\n')
     write_text(extension / ".gitmodules", '[submodule "common"]\n\tpath = common\n\turl = https://x\n')
@@ -195,8 +195,10 @@ def test_a_test_crate_is_built_only_on_linux_and_never_from_a_submodule(extensio
     )
     project = load_project(extension)
 
-    assert built_crates(project, PLATFORMS["linux-x64"]) == [extension / "native", extension / "tests" / "native"]
-    assert built_crates(project, PLATFORMS["windows-x64"]) == [extension / "native"]
+    other = next(platform for platform in PLATFORMS.values() if platform != host_platform())
+
+    assert built_crates(project, host_platform()) == [extension / "native", extension / "tests" / "native"]
+    assert built_crates(project, other) == [extension / "native"]
     assert native_crates(project) == [extension / "native"]
 
 

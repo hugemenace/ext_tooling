@@ -81,6 +81,13 @@ def host_platform() -> Platform:
     return PLATFORMS[HOST_PLATFORMS[key]]
 
 
+def is_host(target: Platform) -> bool:
+    try:
+        return target == host_platform()
+    except ProjectError:
+        return False
+
+
 def platform_named(name: str) -> Platform:
     if name not in PLATFORMS:
         raise ProjectError(f"Unknown platform '{name}'; Blender's are {', '.join(PLATFORMS)}")
@@ -92,7 +99,7 @@ def project_platforms(project: Project) -> list[Platform]:
     return [platform_named(name) for name in project.platforms]
 
 
-# The tests only run on Linux, so a test crate is only built for Linux.
+# CI runs the tests on Linux, so a repository whose only crates are test crates is built for Linux there.
 TEST_PLATFORM = "linux-x64"
 
 
@@ -110,9 +117,10 @@ def native_crates(project: Project) -> list[Path]:
     return crates
 
 
-# A test crate is built for this repository's own tests only, so it is never read from a submodule or packaged.
+# A test crate is built for this repository's own tests only, so it is never read from a submodule or
+# packaged. The tests load it on the machine they run on, so it is only built for that machine's platform.
 def built_crates(project: Project, target: Platform) -> list[Path]:
-    test_crates = [project.root / crate for crate in project.test_crates] if target.name == TEST_PLATFORM else []
+    test_crates = [project.root / crate for crate in project.test_crates] if is_host(target) else []
 
     return [*native_crates(project), *test_crates]
 

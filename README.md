@@ -41,7 +41,7 @@ Every repository behind [Huge Menace's extensions](https://extensions.hugemenace
    | `year` | The year the project started, for the copyright lines |
    | `crates` | Folders holding a Rust crate to build as the native module |
    | `library_crates` | Folders holding a Rust crate that native modules depend on by path, such as `ext_common`'s `crate`. It is checked, but never built on its own or packaged |
-   | `test_crates` | Folders holding a native module built only for this repository's own tests, on Linux |
+   | `test_crates` | Folders holding a native module built only for this repository's own tests, for this machine |
    | `platforms` | The Blender platforms to build for, such as `linux-x64` and `windows-x64`. Leave it out for an extension with no native module |
    | `include` | Patterns for the tracked files that go in the extension zip. They must cover `blender_manifest.toml`, and `__init__.py` in an extension with code. Files in any `tooling`, `tests` or `__pycache__` folder are always left out |
    | `pre_build` | A Python script to run before each native build, and before each package if `generated` is set |
