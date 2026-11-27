@@ -77,7 +77,9 @@ def install_hooks(project: Project) -> list[Path]:
     for name, command in commands.items():
         hook = project.root / folder / name
         hook.parent.mkdir(parents=True, exist_ok=True)
-        hook.write_text(f"#!/bin/sh\nexec {command}\n", encoding="utf-8")
+        # Git for Windows runs the hook with its own `sh`, which treats a CR as
+        # part of the command, so the hook is always written with LF line endings.
+        hook.write_text(f"#!/bin/sh\nexec {command}\n", encoding="utf-8", newline="")
         os.chmod(hook, HOOK_MODE)
         hooks.append(hook)
 

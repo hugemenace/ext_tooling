@@ -83,7 +83,9 @@ def check_tests(project: Project) -> Outcome:
         return Outcome("skip", "no tests folder")
 
     command = [_venv_tool(project, "python"), "-m", "pytest", "tests", "--quiet"]
-    result = subprocess.run(command, cwd=project.root, capture_output=True, text=True)
+    result = subprocess.run(
+        command, cwd=project.root, capture_output=True, text=True, encoding="utf-8", errors="replace",
+    )
 
     if result.returncode == PYTEST_NO_TESTS:
         return Outcome("skip", "no tests collected")
@@ -253,7 +255,9 @@ def _commands(directory: Path, commands: list[list[str]]) -> Outcome:
 
     for command in commands:
         try:
-            result = subprocess.run(command, cwd=directory, capture_output=True, text=True)
+            result = subprocess.run(
+                command, cwd=directory, capture_output=True, text=True, encoding="utf-8", errors="replace",
+            )
         except OSError as error:
             failures.append(f"$ {' '.join(command)}\n{error}")
             continue

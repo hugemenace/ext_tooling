@@ -108,7 +108,9 @@ def remote_stable_tags(root: Path) -> list[str] | None:
     command = ["git", "ls-remote", "--tags", "--refs", "origin", "v*"]
 
     try:
-        result = subprocess.run(command, cwd=root, capture_output=True, text=True, timeout=REMOTE_TIMEOUT)
+        result = subprocess.run(
+            command, cwd=root, capture_output=True, text=True, encoding="utf-8", timeout=REMOTE_TIMEOUT,
+        )
     except subprocess.TimeoutExpired:
         return None
 
@@ -128,4 +130,6 @@ def subjects_since(root: Path, tag: str | None) -> list[str]:
 
 
 def _git(root: Path, *arguments: str) -> str:
-    return subprocess.run(["git", *arguments], cwd=root, check=True, capture_output=True, text=True).stdout
+    return subprocess.run(
+        ["git", *arguments], cwd=root, check=True, capture_output=True, text=True, encoding="utf-8",
+    ).stdout

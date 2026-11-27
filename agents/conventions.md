@@ -99,7 +99,7 @@ Run `format.py` and basedpyright over any file you touch before handing work bac
 
 **Type checking:**
 
-- Run basedpyright as `.venv/bin/basedpyright <path>`. Never use bare `pyright` or `npx pyright`.
+- Run basedpyright as `.venv/bin/basedpyright <path>`, or `.venv\Scripts\basedpyright <path>` on Windows. Never use bare `pyright` or `npx pyright`.
 - `bpy` types come from `fake-bpy-module-4.5`, the API of the minimum supported Blender. `bootstrap.py` patches one known gap in it: `Context`'s properties.
 
 **Shared configs.** `sync.py` copies these from `tooling` and `--check` fails on any drift, so change them in `ext_tooling`, never in place:

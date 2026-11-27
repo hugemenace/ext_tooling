@@ -71,7 +71,10 @@ def third_party_notices(project: Project, platforms: Sequence[Platform]) -> byte
 
         for index, crate in enumerate(crates):
             output = Path(temporary) / f"notices-{index}.txt"
-            result = subprocess.run(generate_command(tool, crate, config, output), capture_output=True, text=True)
+            result = subprocess.run(
+                generate_command(tool, crate, config, output), capture_output=True, text=True, encoding="utf-8",
+                errors="replace",
+            )
 
             if result.returncode != 0:
                 raise NoticesError(f"cargo-about failed in {crate}:\n{result.stdout}{result.stderr}".rstrip())

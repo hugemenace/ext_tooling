@@ -163,7 +163,7 @@ def main() -> int:
 
         return FAILURE
 
-    REQUIREMENTS.write_text(render_requirements(pinned), "utf-8")
+    REQUIREMENTS.write_text(render_requirements(pinned), "utf-8", newline="")
     print(f"Pinned {len(pinned)} packages in {REQUIREMENTS.name}")
 
     return SUCCESS

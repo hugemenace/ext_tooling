@@ -114,7 +114,9 @@ def install(root: Path, blender: str, folder: Path, helpers: Sequence[Path] = ()
     profile = folder / "profile"
     environment = {**os.environ, "BLENDER_USER_RESOURCES": str(profile)}
     command = [blender, "--factory-startup", "--command", "extension", "install-file", "--repo", REPOSITORY]
-    completed = subprocess.run([*command, str(archive)], env=environment, capture_output=True, text=True)
+    completed = subprocess.run(
+        [*command, str(archive)], env=environment, capture_output=True, text=True, encoding="utf-8", errors="replace",
+    )
 
     if completed.returncode != 0:
         raise BlenderSessionError(f"Installing {archive.name} failed:\n{completed.stdout}{completed.stderr}")
@@ -184,7 +186,7 @@ def run(session: Session, script: str, folder: Path, config_files: Mapping[str, 
 def snapshot(path: Path, value: Any) -> Any:
     if os.environ.get(SNAPSHOT_VARIABLE):
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="")
 
     if not path.is_file():
         return None
