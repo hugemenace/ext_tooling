@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.31.0 — 2026-11-27
+
+### Features
+
+- Install blender, slangc and the cargo tools on macos and windows
+- Build test crates for the machine the tests run on
+
+### Bug Fixes
+
+- Keep lf line endings and utf-8 output on windows
+
 ## 1.30.1 — 2026-11-23
 
 Maintenance release.
