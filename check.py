@@ -100,6 +100,13 @@ def check_rust(project: Project) -> Outcome:
     if not project.all_crates:
         return Outcome("skip", "no crates in ext.toml")
 
+    # A crate can embed files that `pre_build` writes and git does not track, so `pre_build` runs before cargo.
+    if project.pre_build is not None:
+        built = _commands(project.root, [[sys.executable, str(project.root / project.pre_build)]])
+
+        if built.status == "fail":
+            return built
+
     try:
         audit = audit_command(tool_command(CARGO_AUDIT))
     except CargoToolError as error:

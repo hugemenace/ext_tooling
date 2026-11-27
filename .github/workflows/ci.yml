@@ -158,6 +158,14 @@ jobs:
           rustup target add "${{ matrix.target }}"
           python -m pip install maturin --only-binary :all: --constraint "$TOOLING/requirements-dev.txt"
 
+      # Git does not track the compiled shaders, so `pre_build` compiles them with `slangc` before each build.
+      - &slangc
+        name: Install slangc
+        if: needs.plan.outputs.slangc == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python "$TOOLING/install_slangc.py" --into "$RUNNER_TOOL_CACHE/slang" >> "$GITHUB_PATH"
+
       - name: Build the native modules
         run: python "$TOOLING/build_native.py" --platform "${{ matrix.platform }}"
 
@@ -222,12 +230,8 @@ jobs:
           python "$TOOLING/install_blender.py" --into "$RUNNER_TOOL_CACHE/blender" \
             --archives "$RUNNER_TOOL_CACHE/blender-archives" >> "$GITHUB_ENV"
 
-      # The builds use the committed shader output, so only the checks need slangc.
-      - name: Install slangc
-        if: needs.plan.outputs.slangc == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python "$TOOLING/install_slangc.py" --into "$RUNNER_TOOL_CACHE/slang" >> "$GITHUB_PATH"
+      # The rust check runs `pre_build` before cargo, so it compiles the shaders as well.
+      - *slangc
 
       # The rust check audits each crate's `Cargo.lock` with cargo-audit, and packaging writes the third-party
       # licence notices with cargo-about. `sync.py` writes the toolchain file in every repository with a crate.

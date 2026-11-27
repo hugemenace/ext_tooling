@@ -44,10 +44,10 @@ Every repository behind [Huge Menace's extensions](https://extensions.hugemenace
    | `test_crates` | Folders holding a native module built only for this repository's own tests, for this machine |
    | `platforms` | The Blender platforms to build for, such as `linux-x64` and `windows-x64`. Leave it out for an extension with no native module |
    | `include` | Patterns for the tracked files that go in the extension zip. They must cover `blender_manifest.toml`, and `__init__.py` in an extension with code. Files in any `tooling`, `tests` or `__pycache__` folder are always left out |
-   | `pre_build` | A Python script to run before each native build, and before each package if `generated` is set |
+   | `pre_build` | A Python script to run before each native build, before the rust check, and before each package if `generated` is set |
    | `generated` | A table of the untracked files `pre_build` writes that go in the extension zip. Each key is the file's name in the zip, and its value is the path `pre_build` writes, such as `"inky.xml" = "dist/inky.xml"` |
    | `blender_tests` | `true` when the tests run Blender, so CI installs it. Extensions and this repository always get it |
-   | `slangc` | The Slang compiler version the tests compile shaders with, such as `"2026.18.2"`, so CI installs it |
+   | `slangc` | The Slang compiler version that `pre_build` compiles shaders with, such as `"2026.18.2"`, so CI installs it for the builds and the checks |
    | `override` | Paths of files `sync.py` writes that this repository keeps its own version of, such as `".github/ISSUE_TEMPLATE/bug_report.yml"`. `sync.py` writes them only if they are missing |
    | `proprietary` | `true` for a closed-source repository. `sync.py` then writes an all-rights-reserved `LICENSE` and no `gpl-3.0.txt` |
    | `name`, `tagline` | Only for a repository without a `blender_manifest.toml`. An extension takes them from its manifest |

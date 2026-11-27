@@ -448,3 +448,27 @@ def test_the_rust_check_fails_if_cargo_audit_is_not_installed(project: Path, mon
 
     assert outcome.status == "fail"
     assert "cargo-audit 0.22.2 is not on PATH" in outcome.detail
+
+
+def test_the_rust_check_fails_without_running_cargo_if_the_pre_build_fails(project: Path) -> None:
+    write_text(project / "ext.toml", 'year = 2026\ncrates = ["native"]\npre_build = "build.py"\n')
+    write_text(project / "build.py", 'import sys\n\nprint("no compiler")\nsys.exit(1)\n')
+    outcome = check.check_rust(load_project(project))
+
+    assert outcome.status == "fail"
+    assert "no compiler" in outcome.detail
+    assert "cargo" not in outcome.detail
+
+
+def test_the_rust_check_runs_the_pre_build_from_the_project_root(
+    project: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def which(name: str) -> None:
+        return None
+
+    write_text(project / "ext.toml", 'year = 2026\ncrates = ["native"]\npre_build = "scripts/build.py"\n')
+    write_text(project / "scripts" / "build.py", 'from pathlib import Path\n\nPath("built").write_text("")\n')
+    monkeypatch.setattr(shutil, "which", which)
+    check.check_rust(load_project(project))
+
+    assert (project / "built").is_file()

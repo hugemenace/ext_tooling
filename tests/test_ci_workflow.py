@@ -158,3 +158,10 @@ def test_a_repository_with_a_crate_installs_the_cargo_tools_before_the_checks() 
 
     assert install < verify.index('check.py"')
     assert "if: hashFiles('rust-toolchain.toml') != ''" in verify[verify.rindex("- name:", 0, install) : install]
+
+
+def test_the_builds_and_the_checks_install_slangc_before_they_compile_the_shaders() -> None:
+    workflow = jobs(WORKFLOW.read_text("utf-8"))
+
+    assert workflow["build"].index('install_slangc.py" --into') < workflow["build"].index('build_native.py"')
+    assert workflow["verify"].index("- *slangc") < workflow["verify"].index('check.py"')
