@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.32.0 — 2026-11-27
+
+### Features
+
+- Run pre_build before the rust check and install slangc in the build jobs
+
 ## 1.31.0 — 2026-11-27
 
 ### Features
