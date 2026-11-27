@@ -21,18 +21,21 @@ import sys
 import shutil
 import hashlib
 import tarfile
+import zipfile
 import argparse
 import tempfile
+import subprocess
 import http.client
 
 from pathlib import Path
 from lib.versions import Version
-from lib.native import host_platform
-from lib.downloads import RETRY_DELAYS, open_url
+from lib.archives import extract_archive
 from lib.blender import LATEST, DIGESTS, MINIMUM
+from lib.downloads import RETRY_DELAYS, open_url
 from concurrent.futures import ThreadPoolExecutor
 from lib.project import ProjectError, load_project
 from lib.exit_codes import SUCCESS, FAILURE, USAGE_ERROR
+from lib.native import PLATFORMS, Platform, host_platform
 
 
 RELEASES = "https://download.blender.org/release"
@@ -48,7 +51,12 @@ SOURCES = (
     "https://ftp.halifax.rwth-aachen.de/blender/release",
 )
 
-PLATFORM = "linux-x64"
+ARCHIVE_SUFFIXES = {"linux": ".tar.xz", "macos": ".dmg", "windows": ".zip"}
+
+# Each path is relative to the build's folder.
+EXECUTABLES = {"linux": "blender", "macos": "Blender.app/Contents/MacOS/Blender", "windows": "blender.exe"}
+
+APP = "Blender.app"
 
 VARIABLES = {"BLENDER_MIN": MINIMUM, "BLENDER_LATEST": LATEST}
 
@@ -57,12 +65,18 @@ class InstallError(Exception):
     pass
 
 
-def build_name(version: Version) -> str:
-    return f"blender-{version}-{PLATFORM}"
+def build_name(version: Version, target: Platform) -> str:
+    return f"blender-{version}-{target.name}"
 
 
-def archive_urls(version: Version) -> list[str]:
-    return [f"{source}/Blender{version.major}.{version.minor}/{build_name(version)}.tar.xz" for source in SOURCES]
+def archive_name(version: Version, target: Platform) -> str:
+    return f"{build_name(version, target)}{ARCHIVE_SUFFIXES[target.system]}"
+
+
+def archive_urls(version: Version, target: Platform) -> list[str]:
+    folder = f"Blender{version.major}.{version.minor}"
+
+    return [f"{source}/{folder}/{archive_name(version, target)}" for source in SOURCES]
 
 
 def checksums_url(version: Version) -> str:
@@ -79,25 +93,50 @@ def expected_digest(checksums: str, file_name: str) -> str:
     raise InstallError(f"{file_name} isn't in Blender's published checksums")
 
 
-def published_digest(version: Version) -> str:
+def pinned_digest(version: Version, target: Platform) -> str:
+    digest = DIGESTS[version].get(target.name)
+
+    if digest is None:
+        raise InstallError(f"Blender {version} has no {target.name} build")
+
+    return digest
+
+
+# If Blender publishes no build for a platform, that platform is left out.
+def published_digests(version: Version) -> dict[str, str]:
     with open_url(checksums_url(version)) as response:
-        return expected_digest(response.read().decode("utf-8"), f"{build_name(version)}.tar.xz")
+        checksums = response.read().decode("utf-8")
+
+    digests: dict[str, str] = {}
+
+    for target in PLATFORMS.values():
+        try:
+            digests[target.name] = expected_digest(checksums, archive_name(version, target))
+        except InstallError:
+            continue
+
+    return digests
 
 
-def install(version: Version, digest: str, directory: Path, archives: Path | None) -> Path:
-    binary = directory / build_name(version) / "blender"
+# The Linux and Windows archives each contain the build's folder. The macOS disk
+# image contains only `Blender.app`, so the app is copied into a new build folder.
+def install(version: Version, target: Platform, digest: str, directory: Path, archives: Path | None) -> Path:
+    folder = directory / build_name(version, target)
+    binary = folder / EXECUTABLES[target.system]
 
     if binary.is_file():
         return binary
 
     with tempfile.TemporaryDirectory() as temporary:
-        archive = (archives or Path(temporary)) / f"{build_name(version)}.tar.xz"
+        archive = (archives or Path(temporary)) / archive_name(version, target)
 
         if not archive.is_file() or _file_digest(archive) != digest:
-            _download(version, digest, archive)
+            _download(version, target, digest, archive)
 
-        with tarfile.open(archive) as tar:
-            tar.extractall(directory, filter="data")
+        if target.system == "macos":
+            _copy_app(archive, folder)
+        else:
+            extract_archive(archive, directory)
 
     if not binary.is_file():
         raise InstallError(f"{archive.name} has no blender executable at the expected path")
@@ -105,9 +144,25 @@ def install(version: Version, digest: str, directory: Path, archives: Path | Non
     return binary
 
 
-def _download(version: Version, digest: str, archive: Path) -> None:
+# `ditto` keeps the app's symbolic links, permissions and code signature.
+def _copy_app(image: Path, folder: Path) -> None:
+    with tempfile.TemporaryDirectory() as mount:
+        attach = ["hdiutil", "attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mount, str(image)]
+        subprocess.run(attach, check=True, capture_output=True)
+
+        try:
+            if not (Path(mount) / APP).is_dir():
+                raise InstallError(f"{image.name} has no {APP}")
+
+            folder.mkdir(parents=True, exist_ok=True)
+            subprocess.run(["ditto", str(Path(mount) / APP), str(folder / APP)], check=True, capture_output=True)
+        finally:
+            subprocess.run(["hdiutil", "detach", mount], check=True, capture_output=True)
+
+
+def _download(version: Version, target: Platform, digest: str, archive: Path) -> None:
     archive.parent.mkdir(parents=True, exist_ok=True)
-    urls = archive_urls(version)
+    urls = archive_urls(version, target)
     failures: list[str] = []
 
     # If download.blender.org refuses a CI runner's address, every retry comes from that same
@@ -150,7 +205,7 @@ def _file_digest(path: Path) -> str:
 
 def _parse_arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Install the Linux builds of the minimum and latest Blender, and print their variables.",
+        description="Install this machine's builds of the minimum and latest Blender, and print their variables.",
     )
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--into", help="The folder to install into. Builds already there are reused.")
@@ -158,7 +213,7 @@ def _parse_arguments() -> argparse.Namespace:
     action.add_argument(
         "--digests",
         action="store_true",
-        help="Print the digests Blender publishes for the two versions' Linux builds, to pin in lib/blender.py.",
+        help="Print the digests Blender publishes for every platform's build of both versions, for lib/blender.py.",
     )
     parser.add_argument(
         "--archives",
@@ -184,7 +239,8 @@ def main() -> int:
     if arguments.digests:
         try:
             for version in VARIABLES.values():
-                print(f"{version}: {published_digest(version)}")
+                for name, digest in published_digests(version).items():
+                    print(f"{version} {name}: {digest}")
         except (InstallError, OSError) as error:
             print(f"install_blender: {error}", file=sys.stderr)
 
@@ -193,32 +249,25 @@ def main() -> int:
         return SUCCESS
 
     try:
-        supported = host_platform().name == PLATFORM
-    except ProjectError:
-        supported = False
-
-    if not supported:
-        print(f"install_blender: only {PLATFORM} builds install this way; get others from blender.org", file=sys.stderr)
+        target = host_platform()
+        versions = list(VARIABLES.values())
+        digests = [pinned_digest(version, target) for version in versions]
+    except (ProjectError, InstallError) as error:
+        print(f"install_blender: {error}", file=sys.stderr)
 
         return USAGE_ERROR
 
     directory = Path(arguments.into).resolve()
     directory.mkdir(parents=True, exist_ok=True)
-    versions = list(VARIABLES.values())
     archives = Path(arguments.archives).resolve() if arguments.archives else None
+    count = len(versions)
 
     try:
         with ThreadPoolExecutor() as executor:
             binaries = list(
-                executor.map(
-                    install,
-                    versions,
-                    [DIGESTS[version] for version in versions],
-                    [directory] * len(versions),
-                    [archives] * len(versions),
-                ),
+                executor.map(install, versions, [target] * count, digests, [directory] * count, [archives] * count),
             )
-    except (InstallError, OSError, tarfile.TarError) as error:
+    except (InstallError, OSError, tarfile.TarError, zipfile.BadZipFile, subprocess.CalledProcessError) as error:
         print(f"install_blender: {error}", file=sys.stderr)
 
         return FAILURE

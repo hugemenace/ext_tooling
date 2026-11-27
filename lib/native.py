@@ -44,6 +44,14 @@ class Platform:
     def zip_suffix(self) -> str:
         return self.name.replace("-", "_")
 
+    # The value is `linux`, `macos` or `windows`.
+    @property
+    def system(self) -> str:
+        return self.name.partition("-")[0]
+
+    def executable(self, name: str) -> str:
+        return f"{name}.exe" if self.system == "windows" else name
+
 
 # A Linux binary needs at least the glibc version of the machine that built it. Runners are pinned to a version
 # instead of `-latest` to keep that minimum fixed. The `macos-x64` build cross-compiles on an Apple Silicon runner.

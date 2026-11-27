@@ -68,9 +68,9 @@ Run these from the repository root. In `ext_tooling` itself the scripts are at t
 | Update the shared configs | `python tooling/sync.py [--check]` |
 | Format | `python tooling/format.py [--check \| --diff \| --staged] [--only <steps>] [paths…]` |
 | Run every check | `python tooling/check.py [--only <checks> \| --skip <checks>]` |
-| Install the minimum and latest Blender (Linux), printing their variables | `python tooling/install_blender.py --into <folder>` |
-| Install the `slangc` that `ext.toml` pins (Linux), printing its folder | `python tooling/install_slangc.py --into <folder>` |
-| Install the cargo-audit and cargo-about that tooling pins (Linux), printing each folder to add to `PATH`. A repository with a crate needs both | `python tooling/install_cargo_tools.py --into <folder>` |
+| Install this machine's build of the minimum and latest Blender, printing their variables | `python tooling/install_blender.py --into <folder>` |
+| Install this machine's build of the `slangc` that `ext.toml` pins, printing its folder | `python tooling/install_slangc.py --into <folder>` |
+| Install this machine's builds of the cargo-audit and cargo-about that tooling pins, printing each folder to add to `PATH`. A repository with a crate needs both. A tool with no build for this machine names the `cargo install` command to build it | `python tooling/install_cargo_tools.py --into <folder>` |
 | Build the native modules for this machine, or load each one built for it and print its version | `python tooling/build_native.py [--platform <name> \| --load]` |
 | Build the extension zips into `dist/` | `python tooling/package.py [--platform <name>] [--combined]` |
 | Write the operators and menus the extension registers, the names its usage stats can count, to `dist/allowlist.json` | `python tooling/allowlist.py` |

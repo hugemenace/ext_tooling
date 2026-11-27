@@ -24,7 +24,8 @@ import argparse
 import tempfile
 
 from pathlib import Path
-from lib.native import host_platform
+from lib.archives import extract_archive
+from lib.native import Platform, host_platform
 from lib.project import ProjectError, load_project
 from lib.exit_codes import SUCCESS, FAILURE, USAGE_ERROR
 from lib.github_releases import ReleaseError, download_release_file
@@ -32,7 +33,15 @@ from lib.github_releases import ReleaseError, download_release_file
 
 REPOSITORY = "shader-slang/slang"
 PROJECT = "Slang"
-PLATFORM = "linux-x64"
+
+# The Linux build for glibc 2.28 is about a third of the size of the default Linux build.
+BUILDS = {
+    "linux-x64": "linux-x86_64-glibc-2.28",
+    "macos-arm64": "macos-aarch64",
+    "macos-x64": "macos-x86_64",
+    "windows-arm64": "windows-aarch64",
+    "windows-x64": "windows-x86_64",
+}
 
 # Slang's release tags have two to four numbers, such as `v2026.20` and `v2026.12.0.1`.
 VERSION_PATTERN = re.compile(r"\d+(\.\d+){1,3}")
@@ -47,26 +56,23 @@ def check_version(version: str) -> None:
         raise InstallError(f"'slangc' must be a Slang release version such as 2026.18.2, not '{version}'")
 
 
-# The build for glibc 2.28 is about a third of the size of the default Linux build.
-def archive_name(version: str) -> str:
-    return f"slang-{version}-linux-x86_64-glibc-2.28.tar.gz"
+def archive_name(version: str, target: Platform) -> str:
+    return f"slang-{version}-{BUILDS[target.name]}.tar.gz"
 
 
-def install(version: str, directory: Path) -> Path:
+def install(version: str, target: Platform, directory: Path) -> Path:
     folder = directory / f"slang-{version}"
-    binary = folder / "bin" / "slangc"
+    binary = folder / "bin" / target.executable("slangc")
 
     if binary.is_file():
         return binary.parent
 
-    file_name = archive_name(version)
+    file_name = archive_name(version, target)
 
     with tempfile.TemporaryDirectory() as temporary:
         archive = Path(temporary) / file_name
         download_release_file(REPOSITORY, f"v{version}", file_name, PROJECT, archive)
-
-        with tarfile.open(archive) as tar:
-            tar.extractall(folder, filter="data")
+        extract_archive(archive, folder)
 
     if not binary.is_file():
         raise InstallError(f"{file_name} has no slangc executable at the expected path")
@@ -76,7 +82,7 @@ def install(version: str, directory: Path) -> Path:
 
 def _parse_arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Install the Linux build of the Slang compiler that ext.toml pins, and print its bin folder.",
+        description="Install this machine's build of the Slang compiler that ext.toml pins, and print its bin folder.",
     )
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--into", help="The folder to install into. A build already there is reused.")
@@ -113,12 +119,9 @@ def main() -> int:
         return USAGE_ERROR
 
     try:
-        supported = host_platform().name == PLATFORM
-    except ProjectError:
-        supported = False
-
-    if not supported:
-        print(f"install_slangc: only the {PLATFORM} build installs this way", file=sys.stderr)
+        target = host_platform()
+    except ProjectError as error:
+        print(f"install_slangc: {error}", file=sys.stderr)
 
         return USAGE_ERROR
 
@@ -126,7 +129,7 @@ def main() -> int:
     directory.mkdir(parents=True, exist_ok=True)
 
     try:
-        print(install(version, directory))
+        print(install(version, target, directory))
     except (InstallError, ReleaseError, OSError, ValueError, tarfile.TarError) as error:
         print(f"install_slangc: {error}", file=sys.stderr)
 
