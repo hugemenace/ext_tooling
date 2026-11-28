@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.33.0 — 2026-11-28
+
+### Features
+
+- Check and fix US spelling in format.py with codespell
+
 ## 1.32.0 — 2026-11-27
 
 ### Features
