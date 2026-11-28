@@ -103,7 +103,7 @@ def build_matrix(project: Project, only: str | None) -> list[dict[str, str]]:
 
 
 # Each binary is loaded with this machine's Python and its `version()` is called, so a binary that does not link or
-# does not initialise fails the build. The binaries use Python 3.11's stable ABI, so any newer Python can load them.
+# does not initialize fails the build. The binaries use Python 3.11's stable ABI, so any newer Python can load them.
 def load_binaries(project: Project) -> list[str]:
     target = host_platform()
     loaded: list[str] = []

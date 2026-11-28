@@ -102,7 +102,7 @@ class OBJECT_OT_demo_modal(bpy.types.Operator):
 
     def modal(self, context, event):
         if event.type == "ESC":
-            self.report({"WARNING"}, "Cancelled")
+            self.report({"WARNING"}, "Canceled")
             context.window_manager.event_timer_remove(self._timer)
 
             return {"CANCELLED"}
@@ -474,7 +474,7 @@ scenes.record("menu", scenes.record_draw(classes["DEMO_MT_menu"]))
 
 
 @blender_only
-def test_a_modal_operator_runs_until_it_finishes_or_is_cancelled(extension: Path, tmp_path: Path) -> None:
+def test_a_modal_operator_runs_until_it_finishes_or_is_canceled(extension: Path, tmp_path: Path) -> None:
     assert BLENDER is not None
     session = install(extension, BLENDER, tmp_path, [extension / "tests" / "demo_helpers.py"])
     results = run(session, SCRIPT, tmp_path).results
@@ -485,7 +485,7 @@ def test_a_modal_operator_runs_until_it_finishes_or_is_cancelled(extension: Path
         "calls": ["event_timer_add", "modal_handler_add", "event_timer_remove"],
     }
     assert results["escaped"]["result"] == ["CANCELLED"]
-    assert results["escaped"]["reports"] == [[["WARNING"], "Cancelled"]]
+    assert results["escaped"]["reports"] == [[["WARNING"], "Canceled"]]
 
 
 @blender_only

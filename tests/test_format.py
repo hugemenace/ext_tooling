@@ -58,7 +58,7 @@ def repository(tmp_path: Path) -> Path:
 def test_candidates_are_tracked_and_untracked_files_with_a_formatted_suffix(repository: Path) -> None:
     write_text(repository / "tracked.py", SPACED)
     write_text(repository / "untracked.rs", "")
-    write_text(repository / "notes.txt", "")
+    write_text(repository / "image.png", "")
     write_text(repository / ".gitignore", "ignored.py\n")
     write_text(repository / "ignored.py", "")
     git(repository, "add", "tracked.py")
@@ -83,9 +83,9 @@ def test_only_added_and_modified_files_are_staged_files(repository: Path) -> Non
     write_text(repository / "kept.py", UNSPACED)
     write_text(repository / "added.py", SPACED)
     write_text(repository / "unstaged.py", SPACED)
-    write_text(repository / "notes.txt", "")
+    write_text(repository / "image.png", "")
     git(repository, "rm", "--quiet", "removed.py")
-    git(repository, "add", "kept.py", "added.py", "notes.txt")
+    git(repository, "add", "kept.py", "added.py", "image.png")
 
     assert [path for path, _ in staged_files(repository)] == [repository / "added.py", repository / "kept.py"]
 

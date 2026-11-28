@@ -1,6 +1,6 @@
-# cargo-about writes the third-party licence notices that ship with each native module. A crate whose licence is not
-# accepted here fails packaging, so a new licence is read and accepted on purpose. Each accepted licence is compatible
-# with GPL-3.0-or-later. In an expression such as `MIT OR Apache-2.0`, the first licence listed here is the one shipped.
+# cargo-about writes the third-party license notices that ship with each native module. A crate whose license is not
+# accepted here fails packaging, so a new license is read and accepted on purpose. Each accepted license is compatible
+# with GPL-3.0-or-later. In an expression such as `MIT OR Apache-2.0`, the first license listed here is the one shipped.
 accepted = [
     "MIT",
     "Apache-2.0",
@@ -14,7 +14,7 @@ accepted = [
     "BSL-1.0",
     "CC0-1.0",
     # Huge Menace's own crates, such as the native module and `common`'s crate. This is listed
-    # last, so a third-party crate that also offers a permissive licence ships under that one.
+    # last, so a third-party crate that also offers a permissive license ships under that one.
     "GPL-3.0-or-later",
 ]
 

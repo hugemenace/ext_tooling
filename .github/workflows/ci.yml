@@ -33,7 +33,7 @@ defaults:
     shell: bash
 
 env:
-  # The organisation app reads the private submodules, and triggers the extension repository's build and the usage stats
+  # The organization app reads the private submodules, and triggers the extension repository's build and the usage stats
   # service's deploy. Pull requests from forks do not receive secrets, so they check out with the workflow's own token.
   APP_ID: ${{ secrets.HM_APP_ID }}
   EXTENSION_REPOSITORY: ext_repository
@@ -169,7 +169,7 @@ jobs:
       - name: Build the native modules
         run: python "$TOOLING/build_native.py" --platform "${{ matrix.platform }}"
 
-      # A binary that does not link or initialise fails here, so it can never be published. The runner's Python
+      # A binary that does not link or initialize fails here, so it can never be published. The runner's Python
       # cannot load a cross-compiled binary, such as `macos-x64` built on Apple Silicon, so that one is only built.
       - name: Load the native modules
         if: matrix.load == 'true'
@@ -234,7 +234,7 @@ jobs:
       - *slangc
 
       # The rust check audits each crate's `Cargo.lock` with cargo-audit, and packaging writes the third-party
-      # licence notices with cargo-about. `sync.py` writes the toolchain file in every repository with a crate.
+      # license notices with cargo-about. `sync.py` writes the toolchain file in every repository with a crate.
       - name: Install cargo-audit and cargo-about
         if: hashFiles('rust-toolchain.toml') != ''
         env:

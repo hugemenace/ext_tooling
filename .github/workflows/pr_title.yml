@@ -29,7 +29,7 @@ jobs:
     env:
       APP_ID: ${{ secrets.HM_APP_ID }}
     steps:
-      # The organisation app reads the private submodules. Pull requests from forks
+      # The organization app reads the private submodules. Pull requests from forks
       # do not receive secrets, so they check out with the workflow's own token.
       - name: Create the app token
         id: app-token

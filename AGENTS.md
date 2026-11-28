@@ -36,7 +36,7 @@ ext_tooling/
 ## Rules for This Repository
 
 - **Commands run from the root**, without `tooling/`: `python check.py`, `python format.py`.
-- **Standard library only.** The scripts run before `.venv` exists, and in CI on a bare Python. Never import a third-party package from a script or from `lib/`. Only `lib/smoke_blender.py`, `lib/smoke_theme_blender.py`, `lib/allowlist_blender.py` and `lib/blender_scenes.py` import `bpy`, and they only run inside Blender.
+- **Standard library only.** The scripts run before `.venv` exists, and in CI on a bare Python. Never import a third-party package from a script or from `lib/`. A dev dependency is used from `.venv` instead, as `format.py` runs ruff and reads codespell's dictionary there. Only `lib/smoke_blender.py`, `lib/smoke_theme_blender.py`, `lib/allowlist_blender.py` and `lib/blender_scenes.py` import `bpy`, and they only run inside Blender.
 - **Scripts stay thin.** Argument parsing and printing go in the script, and the logic goes in `lib/` or in plain functions the tests can call.
 - **Exit codes** come from `lib/exit_codes.py`: `SUCCESS`, `FAILURE` for a failed check or build, `USAGE_ERROR` for bad arguments or setup.
 - **Errors** are raised as the module's own exception type and printed by `main` as `<script>: <message>` on stderr, with no traceback.

@@ -118,7 +118,7 @@ Ignore rules for one repository go in a `.gitignore` inside the folder they appl
 
 **Blender binaries** come from the `BLENDER_MIN` (4.5.0) and `BLENDER_LATEST` environment variables. Never write a local Blender path into a tracked file.
 
-**Headless checks.** Static checks can't exercise `bpy`, so verify geometry and maths headlessly with `"$BLENDER_LATEST" --background --factory-startup --python <script>`. Keep scratch scripts outside the repository. Anything interactive still needs checking by hand in a running Blender.
+**Headless checks.** Static checks can't exercise `bpy`, so verify geometry and math headlessly with `"$BLENDER_LATEST" --background --factory-startup --python <script>`. Keep scratch scripts outside the repository. Anything interactive still needs checking by hand in a running Blender.
 
 **Dev install.** Blender loads an extension by folder name. Symlink the repository into Blender's `extensions/user_default/` under the extension ID (`relay`), not the repository name (`ext_relay`).
 
@@ -146,6 +146,12 @@ Ignore rules for one repository go in a `.gitignore` inside the folder they appl
 - **Banner header.** Every `.py`, `.rs`, `.slang`, `.js` and `.sh` file starts with the Huge Menace wordmark, a `<name>: <tagline>` line and the copyright line, ending in `~~~`. Two blank lines follow it, or one in Rust, where rustfmt allows no more.
   - `format.py` inserts and checks it, taking the name and tagline from the manifest or `ext.toml`, so don't hand-edit it.
   - The copyright year is the year the file was created. The check leaves an existing year alone.
+- **Spelling** is US English, as in Blender's interface: `color`, `center`, `gray`, `initialize`, `license`, `canceled`. That covers comments, docs, strings users see, names and file names.
+  - `format.py` fixes a British spelling written as a word on its own, using codespell's British-to-US dictionary and `tooling/lib/formatting/british_spellings.txt` for the words codespell is missing.
+  - A British word inside a name, or in a file name, is reported instead. Rename it by hand, with every place that uses it, since a name can reach other files, other languages and users' saved data.
+  - Names from other APIs keep their spelling: Blender's `{"CANCELLED"}`, GitHub Actions' `cancelled()` and Python's `CancelledError`. So do URLs.
+  - A line that has to keep a British spelling, such as a unit name a user can type, carries a `codespell:ignore` comment.
+  - `CHANGELOG.md` isn't checked, since its released sections are the record of what shipped. New entries come from commit subjects, so write those in US spelling too.
 - **Rust** is formatted by rustfmt, which `format.py` runs with each crate's `rustfmt.toml` and edition.
 - **Slang** has no formatter, so `format.py` only adds its banner, wraps its comments and checks its line length.
 
@@ -241,7 +247,7 @@ Ignore rules for one repository go in a `.gitignore` inside the folder they appl
   - A `# pyright: ignore[rule]` needs the specific rule and a reason the checker can't see, such as a gap in `fake-bpy-module`.
 - **Operator results** are typed `-> OperatorResult`, from `common.operators`. It is the set of Blender's literal return values, so a typo such as `{"FINISH"}` fails the check.
 - **Optional types** are written `X | None`, never `Optional[X]`, and `Callable` and the other abstract types come from `collections.abc`, not `typing`. Ruff checks both. A quoted forward reference such as `"Object" | None` cannot be evaluated at runtime, so a module that needs one starts with `from __future__ import annotations`.
-- **`zip()`** always says whether its inputs must be the same length, with `strict=True` or `strict=False`. For neighbouring pairs, use `itertools.pairwise`.
+- **`zip()`** always says whether its inputs must be the same length, with `strict=True` or `strict=False`. For neighboring pairs, use `itertools.pairwise`.
 - **Catches** name the errors they expect, such as `except (OSError, ValueError)`. An operator method that must not let an unexpected error escape is decorated with `common.errors.reports_errors`, which reports the error and cancels the operator. `except Exception` is only for code that reports or records any error, such as `reports_errors` itself, and is marked `# noqa: BLE001` with a comment that says why. Ruff checks this.
 - **Optional values.** The stubs type many context members as optional.
   - Where Blender guarantees a value, narrow it with `assert value is not None`: `self.layout` in `draw`, or `context.scene` in an operator.
@@ -297,8 +303,8 @@ A group's modules load after the groups before it have registered. That ordering
 ### Where Things Go
 
 - **Constants** that more than one module uses belong in `config`, not in whichever module needed them first.
-- **Reusable behaviour** belongs in `common` when it's generic, and in the extension's `lib` when it's tied to the extension's own features. Operators should read as orchestration of those functions, not as copies of them.
-  - `common` is the extensions' standard library: poll checks, maths, geometry and the like go there even while only one extension uses them, since others may later.
+- **Reusable behavior** belongs in `common` when it's generic, and in the extension's `lib` when it's tied to the extension's own features. Operators should read as orchestration of those functions, not as copies of them.
+  - `common` is the extensions' standard library: poll checks, math, geometry and the like go there even while only one extension uses them, since others may later.
   - Only code that plainly belongs to one extension, such as Relay's utilities, stays in its `lib`.
 - **One vocabulary per concept, defined in one place.** Don't build a parallel table of labels, icons or values for something that already has one.
 - **Polls** return `poll_with_message(cls, context, *BUNDLE, extra_check)` from `common.polling`. That reports the first failing check's message.
@@ -362,17 +368,17 @@ A group's modules load after the groups before it have registered. That ordering
   - To measure the extension's coverage, set `EXT_TEST_COVERAGE` to a folder holding the `coverage` package.
 - **Rust tests** run with `cargo test --no-default-features`. Every crate makes pyo3's `extension-module` a default feature (`[features] default = ["extension-module"]`), never a fixed pyo3 feature. When it is on, the test harness can't link against Python.
 - **ABI.** Crates build against `abi3-py311`, which matches Blender 4.5's Python.
-- **The shared crate.** `common/crate` is a library crate for code that several native modules share, such as the prediction analysers. A native module depends on it by path, `../../common/crate`, and its `#[pymodule]` calls `common::register(module)` to add the analysers. `common` lists it under `library_crates` in its `ext.toml`, so the rust check covers it and `sync.py` writes its `rustfmt.toml` and `clippy.toml`. Unlike a crate under `crates`, it is never built on its own, packaged or given a release profile.
+- **The shared crate.** `common/crate` is a library crate for code that several native modules share, such as the prediction analyzers. A native module depends on it by path, `../../common/crate`, and its `#[pymodule]` calls `common::register(module)` to add the analyzers. `common` lists it under `library_crates` in its `ext.toml`, so the rust check covers it and `sync.py` writes its `rustfmt.toml` and `clippy.toml`. Unlike a crate under `crates`, it is never built on its own, packaged or given a release profile.
   - **Its version never changes.** Every native module's `Cargo.lock` records it, so a new version would mean updating each one for every release of `common`. The versions check and `release.py` leave it out.
-  - **Its stubs** are in `common/predict_analysers.py`. A native group's `if TYPE_CHECKING:` block imports each name as itself, `from ...common.predict_analysers import ObjectAnalyser as ObjectAnalyser`, so the type checker treats it as the group's own.
-- **Test crates.** A crate under `test_crates` in `ext.toml` is a native module built only for its repository's own tests, such as `common`'s `test_module`, which holds the analysers. `build_native.py` builds it only for this machine's platform, where the tests load it, and nothing reads it from a submodule, packages it or stamps its version. CI runs the tests on Linux, so a repository whose only crates are test crates builds them for Linux there.
+  - **Its stubs** are in `common/predict_analyzers.py`. A native group's `if TYPE_CHECKING:` block imports each name as itself, `from ...common.predict_analyzers import ObjectAnalyzer as ObjectAnalyzer`, so the type checker treats it as the group's own.
+- **Test crates.** A crate under `test_crates` in `ext.toml` is a native module built only for its repository's own tests, such as `common`'s `test_module`, which holds the analyzers. `build_native.py` builds it only for this machine's platform, where the tests load it, and nothing reads it from a submodule, packages it or stamps its version. CI runs the tests on Linux, so a repository whose only crates are test crates builds them for Linux there.
 
 
 ## Compatibility
 
 Users update in place, so a name is permanent once it has been released. That covers:
 
-- operator, menu and panel idnames, which user keymaps and Quick Favourites refer to;
+- operator, menu and panel idnames, which user keymaps and Quick Favorites refer to;
 - preference property names and enum items;
 - properties on Blender types, mesh attributes and node group names, which live in users' `.blend` files;
 - config and data filenames (`<id>_preferences.json`, `<id>_version.json`, and any others an extension writes).
@@ -391,7 +397,7 @@ The minimum Blender version is 4.5.0 (`blender_version_min = "4.5.0"`). Don't us
 
 **Ask first.** Propose each commit message and tag, and wait for the maintainer's approval before committing or tagging. Never run `release.py` with `--yes`.
 
-**`feat` and `fix` subjects become changelog lines**, word for word, with the type and scope removed and the first letter capitalised. Write them for users:
+**`feat` and `fix` subjects become changelog lines**, word for word, with the type and scope removed and the first letter capitalized. Write them for users:
 
 - Use the imperative, in lower case, with no full stop: `feat: add the remesh stack operator to the peripheral menu`.
 - Describe what the user sees, not how it was done: `fix: ensure shared data-blocks are made single user when applying all modifiers`.
@@ -419,10 +425,10 @@ If a user would notice the change, it isn't `chore`.
 **CI:**
 
 - Every push to `main` and every pull request runs `check.py` on Linux, building only the Linux native module. A newer push to a pull request cancels the run for its older commit.
-- Each native module is loaded on the runner that built it, and its `version()` is called, so a binary that does not link or initialise is never published. The `macos-x64` binary is cross-compiled on an Apple Silicon runner, whose Python cannot load it, so it is only built.
+- Each native module is loaded on the runner that built it, and its `version()` is called, so a binary that does not link or initialize is never published. The `macos-x64` binary is cross-compiled on an Apple Silicon runner, whose Python cannot load it, so it is only built.
 - The checks run with a read-only token. The release is published by a separate job that checks out nothing and runs no code from the repository or its packages.
 - Opening or editing a pull request checks that its title is a conventional commit, since the title becomes the commit message when it is squash merged.
-- Pushing a `vX.Y.Z` tag builds every platform in `ext.toml`, runs the checks, packages and validates the zips, and publishes the GitHub release with that version's changelog section as its notes. Each zip with a native module holds `THIRD_PARTY_LICENSES.txt`, the licences of the crates linked into its binary, which cargo-about writes. A crate under a licence that `configs/rust/about.toml` does not accept stops the package. A stable extension release is packaged with `--formal-release`, which marks it in `METADATA` so its usage stats go to the production service. Every other build sends them to staging. The release also carries `allowlist.json`, then triggers the extension repository's rebuild and the usage stats service's deploy. A theme has no `METADATA` and registers nothing, so its release only triggers the extension repository's rebuild.
+- Pushing a `vX.Y.Z` tag builds every platform in `ext.toml`, runs the checks, packages and validates the zips, and publishes the GitHub release with that version's changelog section as its notes. Each zip with a native module holds `THIRD_PARTY_LICENSES.txt`, the licenses of the crates linked into its binary, which cargo-about writes. A crate under a license that `configs/rust/about.toml` does not accept stops the package. A stable extension release is packaged with `--formal-release`, which marks it in `METADATA` so its usage stats go to the production service. Every other build sends them to staging. The release also carries `allowlist.json`, then triggers the extension repository's rebuild and the usage stats service's deploy. A theme has no `METADATA` and registers nothing, so its release only triggers the extension repository's rebuild.
 - A prerelease is started by hand: run the CI workflow with a version and a rev number. It publishes `vX.Y.Z-revN` as a GitHub prerelease, never to the extension repository. An extension's prerelease also carries `allowlist.json`, and triggers the usage stats service's staging deploy.
 - Every action a workflow uses is pinned to a full commit SHA, with its version in a comment, because a tag can be moved to other code. Pin a release that is at least 7 days old.
 

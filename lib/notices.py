@@ -54,7 +54,7 @@ def generate_command(tool: str, crate: Path, config: Path, output: Path) -> list
     ]
 
 
-# With `--fail`, cargo-about stops if a crate's licence cannot be
+# With `--fail`, cargo-about stops if a crate's license cannot be
 # found or is not accepted, so nothing ships without its notice.
 def third_party_notices(project: Project, platforms: Sequence[Platform]) -> bytes | None:
     crates = native_crates(project)

@@ -63,7 +63,7 @@ class DemoPreferences(bpy.types.AddonPreferences):
     flag: bpy.props.BoolProperty()
     count: bpy.props.IntProperty(min=0, max=10)
     ratio: bpy.props.FloatProperty(min=0.0, max=1.0)
-    colour: bpy.props.FloatVectorProperty(subtype="COLOR", size=3, min=0.0, max=1.0)
+    color: bpy.props.FloatVectorProperty(subtype="COLOR", size=3, min=0.0, max=1.0)
     mode: bpy.props.EnumProperty(items=[("ONE", "One", ""), ("TWO", "Two", "")])
     layers: bpy.props.EnumProperty(items=[("A", "A", ""), ("B", "B", "")], options={"ENUM_FLAG"})
     label: bpy.props.StringProperty()
@@ -88,10 +88,10 @@ def register():
 
 
 def unregister():
-    names = ("flag", "count", "ratio", "colour", "mode", "layers", "label")
+    names = ("flag", "count", "ratio", "color", "mode", "layers", "label")
     values = {name: getattr(preferences(), name) for name in names}
     values = {name: sorted(value) if isinstance(value, set) else value for name, value in values.items()}
-    values["colour"] = list(values["colour"])
+    values["color"] = list(values["color"])
     store().write_text(json.dumps(values))
     bpy.utils.unregister_class(DemoPreferences)
 """

@@ -39,13 +39,18 @@ from lib.formatting.comments import format_comments
 from lib.exit_codes import SUCCESS, FAILURE, USAGE_ERROR
 from lib.project import Project, ProjectError, load_project
 from lib.formatting.headers import COMMENT_PREFIXES, Banner, format_header
+from lib.formatting.spelling import find_dictionary, load_spellings, format_spelling
 
 
-STEPS = ("headers", "rustfmt", "quotes", "imports", "spacing", "wrapping", "comments", "length")
+STEPS = ("headers", "spelling", "rustfmt", "quotes", "imports", "spacing", "wrapping", "comments", "length")
 
 # Slang has no formatter, so a Slang file gets only the banner, the comment wrapping and the length check.
 STEP_SUFFIXES = {
     "headers": set(COMMENT_PREFIXES),
+    "spelling": {
+        ".py", ".rs", ".slang", ".toml", ".yml", ".yaml", ".npmrc", ".ts", ".js", ".mjs", ".jsonc", ".json", ".md",
+        ".mdx", ".astro", ".txt", ".xml", ".html", ".css", ".sh", ".hbs",
+    },
     "rustfmt": {".rs"},
     "quotes": {".py"},
     "imports": {".py"},
@@ -56,6 +61,10 @@ STEP_SUFFIXES = {
 }
 
 FORMATTED_SUFFIXES = set().union(*STEP_SUFFIXES.values())
+
+# A changelog's released sections are the record of what shipped, so they keep their wording. The GPL is the Free
+# Software Foundation's text, a lock file is written by its tool, and the British spellings list holds British words.
+UNCHECKED_SPELLING_NAMES = {"CHANGELOG.md", "gpl-3.0.txt", "package-lock.json", "british_spellings.txt"}
 
 TEMPLATE_SUFFIX = ".template"
 
@@ -69,6 +78,7 @@ class Settings:
     ruff: Path | None
     ruff_config: Path
     rustfmt: Path | None
+    spellings: dict[str, str]
     steps: tuple[str, ...]
     year: int
 
@@ -101,11 +111,13 @@ def format_source(source: str, path: Path, settings: Settings) -> tuple[str, tup
     problems: list[tuple[str, Problem]] = []
 
     for step in settings.steps:
-        if suffix not in STEP_SUFFIXES[step]:
+        if suffix not in STEP_SUFFIXES[step] or (step == "spelling" and path.name in UNCHECKED_SPELLING_NAMES):
             continue
 
         if step == "headers":
             result = format_header(source, suffix, settings.banner, settings.year)
+        elif step == "spelling":
+            result = format_spelling(source, path, settings.spellings)
         elif step == "rustfmt":
             assert settings.rustfmt is not None
             result = format_rust(source, path, settings.rustfmt)
@@ -213,6 +225,16 @@ def _settings(project: Project, steps: tuple[str, ...], files: list[Path]) -> Se
     if "quotes" in steps and ruff is None:
         raise ProjectError("ruff isn't installed; run the bootstrap script first")
 
+    spellings: dict[str, str] = {}
+
+    if "spelling" in steps:
+        dictionary = find_dictionary(project.root / ".venv")
+
+        if dictionary is None:
+            raise ProjectError("codespell isn't installed; run the bootstrap script first")
+
+        spellings = load_spellings(dictionary)
+
     if "rustfmt" in steps and rustfmt is None and any(file.suffix in STEP_SUFFIXES["rustfmt"] for file in files):
         raise ProjectError("rustfmt isn't installed; install Rust with rustup first")
 
@@ -221,6 +243,7 @@ def _settings(project: Project, steps: tuple[str, ...], files: list[Path]) -> Se
         ruff=ruff,
         ruff_config=project.tooling / "ruff.base.toml",
         rustfmt=Path(rustfmt) if rustfmt else None,
+        spellings=spellings,
         steps=steps,
         year=datetime.date.today().year,
     )

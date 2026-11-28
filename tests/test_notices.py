@@ -46,7 +46,7 @@ def test_the_config_lists_only_the_zips_targets() -> None:
     assert '"MIT",' in config
 
 
-def test_the_command_fails_for_a_licence_that_is_not_accepted(tmp_path: Path) -> None:
+def test_the_command_fails_for_a_license_that_is_not_accepted(tmp_path: Path) -> None:
     command = generate_command("cargo-about", tmp_path / "native", tmp_path / "about.toml", tmp_path / "out.txt")
 
     assert command[:2] == ["cargo-about", "generate"]

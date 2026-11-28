@@ -216,7 +216,7 @@ def test_a_project_without_crates_has_nothing_to_build(extension: Path) -> None:
     assert build_matrix(load_project(extension), None) == []
 
 
-def test_wheel_member_names_are_recognised() -> None:
+def test_wheel_member_names_are_recognized() -> None:
     assert binary_member(["uven_native/_native.abi3.so", "uven_native/__init__.py"]) == "uven_native/_native.abi3.so"
     assert binary_member(["demo/_native.cp311-win_amd64.pyd"]) == "demo/_native.cp311-win_amd64.pyd"
     assert binary_member(["demo/__init__.py", "demo/_native.so", "other/_native.so"]) is None
