@@ -35,11 +35,13 @@ ENTRY_SEPARATOR = "->"
 # unit name a user can type. It is codespell's own marker, so codespell also skips the line.
 IGNORE_MARKER = "codespell:ignore"
 
-# URLs and API names keep their spelling. The API names are the `{"CANCELLED"}` a Blender
-# operator returns, GitHub Actions' `cancelled()` status function, which is also Python's
-# `Future.cancelled()`, and Python's `CancelledError`. An escape such as `\n` is split off too,
-# so the word after it is checked. The group keeps each one in the split, at an odd index.
-KEPT = re.compile(r"(https?://\S+|\\[nrt]|\bCANCELLED\b|\bcancelled\(\)|\bCancelledError\b)")  # codespell:ignore
+# URLs and API names keep their spelling. The API names are the `{"CANCELLED"}` a Blender operator
+# returns, GitHub Actions' `cancelled()` status function, which is also Python's `Future.cancelled()`, a
+# GitHub Actions job's `'cancelled'` result, and Python's `CancelledError`. An escape such as `\n` is
+# split off too, so the word after it is checked. The group keeps each one in the split, at an odd index.
+KEPT = re.compile(
+    r"(https?://\S+|\\[nrt]|\bCANCELLED\b|\bcancelled\(\)|'cancelled'|\bCancelledError\b)",  # codespell:ignore
+)
 TOKEN = re.compile(r"[A-Za-z0-9_]+")
 
 # The words of a name in any case: `BakeSet` is `Bake` and `Set`, and `BAKE_SET` is `BAKE` and `SET`.

@@ -92,7 +92,11 @@ def test_a_url_keeps_its_spelling() -> None:
 
 
 def test_api_names_keep_their_spelling() -> None:
-    source = 'return {"CANCELLED"}\nif: ${{ !cancelled() }}\nexcept asyncio.CancelledError:\n'
+    source = (
+        'return {"CANCELLED"}\n'
+        "if: ${{ !cancelled() || needs.build.result == 'cancelled' }}\n"
+        "except asyncio.CancelledError:\n"
+    )
 
     result = format_spelling(source, PATH, {"cancelled": "canceled"})  # codespell:ignore
 

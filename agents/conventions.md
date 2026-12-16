@@ -149,7 +149,7 @@ Ignore rules for one repository go in a `.gitignore` inside the folder they appl
 - **Spelling** is US English, as in Blender's interface: `color`, `center`, `gray`, `initialize`, `license`, `canceled`. That covers comments, docs, strings users see, names and file names.
   - `format.py` fixes a British spelling written as a word on its own, using codespell's British-to-US dictionary and `tooling/lib/formatting/british_spellings.txt` for the words codespell is missing.
   - A British word inside a name, or in a file name, is reported instead. Rename it by hand, with every place that uses it, since a name can reach other files, other languages and users' saved data.
-  - Names from other APIs keep their spelling: Blender's `{"CANCELLED"}`, GitHub Actions' `cancelled()` and Python's `CancelledError`. So do URLs.
+  - Names from other APIs keep their spelling: Blender's `{"CANCELLED"}`, GitHub Actions' `cancelled()` and `'cancelled'` job result, and Python's `CancelledError`. So do URLs.
   - A line that has to keep a British spelling, such as a unit name a user can type, carries a `codespell:ignore` comment.
   - `CHANGELOG.md` isn't checked, since its released sections are the record of what shipped. New entries come from commit subjects, so write those in US spelling too.
 - **Rust** is formatted by rustfmt, which `format.py` runs with each crate's `rustfmt.toml` and edition.
