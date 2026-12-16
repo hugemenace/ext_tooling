@@ -37,10 +37,14 @@ RUST_TOOLCHAIN = "rust-toolchain.toml"
 SEEDED_FILES = ("pyrightconfig.json", "ruff.toml")
 GPL_TEXT = "gpl-3.0.txt"
 COMMUNITY_FILES = ("CONTRIBUTING.md", "SECURITY.md", "CODE_OF_CONDUCT.md")
-WORKFLOWS = (Path(".github") / "workflows" / "ci.yml", Path(".github") / "workflows" / "pr_title.yml")
+WORKFLOWS = (Path(".github") / "workflows" / "ci.yml",)
 VSCODE_SETTINGS = Path(".vscode") / "settings.json"
 DEPENDABOT = Path(".github") / "dependabot.yml"
 NPM_MANIFEST = "package.json"
+
+# `sync.py` no longer writes these files, and deletes any copy a repository still
+# has. Otherwise, a workflow that calls a removed shared workflow keeps failing.
+RETIRED = (Path(".github") / "workflows" / "pr_title.yml",)
 
 # Each kind of dependency other than the workflows' actions is added to the Dependabot config
 # only where the repository has some, with the same weekly schedule and cooldown as the actions.
@@ -79,6 +83,14 @@ def targets(project: Project) -> list[Target]:
     ]
 
     return _overridden(project, synced)
+
+
+def retired(project: Project) -> list[Path]:
+    # In the tooling, the workflows are the shared workflows themselves, and are not synced.
+    if project.is_tooling:
+        return []
+
+    return [project.root / path for path in RETIRED if (project.root / path).is_file()]
 
 
 def is_stale(target: Target) -> bool:
@@ -243,6 +255,7 @@ def main() -> int:
     try:
         project = load_project()
         stale = [target for target in targets(project) if is_stale(target)]
+        removed = retired(project)
     except ProjectError as error:
         print(f"sync: {error}", file=sys.stderr)
 
@@ -257,7 +270,16 @@ def main() -> int:
             print(f"{'Updated' if target.path.is_file() else 'Created'} {relative}")
             write_text(target.path, target.content)
 
-    if arguments.check and stale:
+    for path in removed:
+        relative = path.relative_to(project.root).as_posix()
+
+        if arguments.check:
+            print(f"{relative}: no longer synced")
+        else:
+            print(f"Removed {relative}")
+            path.unlink()
+
+    if arguments.check and (stale or removed):
         print(f"Run `python {project.tooling_path}/sync.py` to update them.")
 
         return FAILURE

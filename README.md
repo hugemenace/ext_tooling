@@ -13,7 +13,7 @@ Every Huge Menace extension repository mounts this one as its `tooling/` submodu
 - **Packaging:** `package.py` builds one zip per platform and validates each with Blender.
 - **Releases:** `release.py` works out the version from conventional commits, writes the user-facing changelog, stamps every version number, then commits and tags.
 - **Shared configs:** `sync.py` keeps editor, git, Rust, license and GitHub files identical in every repository.
-- **CI:** one reusable GitHub Actions workflow checks every push and pull request, and builds and publishes releases. Another checks that each pull request's title is a conventional commit.
+- **CI:** one reusable GitHub Actions workflow checks every push and pull request, and builds and publishes releases.
 - **Conventions:** [agents/conventions.md](agents/conventions.md) sets the style, naming, architecture and commit rules for people and coding agents.
 
 ## Requirements
@@ -75,18 +75,17 @@ Each script's `--help` lists the rest of its options. The smoke test, packaging 
 
 ### CI
 
-`sync.py` writes `.github/workflows/ci.yml` and `.github/workflows/pr_title.yml`, which call this repository's shared workflows at the `v1` tag:
+`sync.py` writes `.github/workflows/ci.yml`, which calls this repository's shared workflow at the `v1` tag:
 
 - every push to `main` and every pull request runs `check.py` on Linux;
 - pushing a `vX.Y.Z` tag builds every platform, runs the checks, packages and validates the zips, and publishes a GitHub release with that version's changelog section as its notes;
 - running the workflow by hand with a version and a rev number publishes a `vX.Y.Z-revN` prerelease;
-- opening or editing a pull request checks that its title is a conventional commit, since the title becomes the commit message when it is squash merged.
 
 CI reads two repository secrets, `HM_APP_ID` and `HM_APP_PRIVATE_KEY`, the ID and private key of a GitHub App with access to the repositories. It uses them to check out private submodules and, after a stable release, to tell the extension repository to rebuild. Pull requests from forks get no secrets and use the workflow's own token.
 
 ### Updating
 
-A new release of this repository reaches the others when they move their submodule to its tag and run `python tooling/sync.py`. Releases within one major version keep the workflow, commands and `ext.toml` working unchanged.
+A new release of this repository reaches the others when they move their submodule to its tag and run `python tooling/sync.py`, which also deletes any file it no longer writes. Releases within one major version keep the workflow, commands and `ext.toml` working unchanged.
 
 ## Reporting Issues
 
@@ -112,7 +111,7 @@ python check.py
 Contributions are welcome. Before changing code, read [AGENTS.md](AGENTS.md) for how this repository fits together, and [agents/conventions.md](agents/conventions.md) for the style, naming and commit conventions every Huge Menace repository follows. Both apply to people and coding agents alike.
 
 - Open an issue to discuss anything large before starting on it.
-- Keep each pull request to one change. Its title is a conventional commit, such as `fix: keep the selection after undo`.
+- Keep each pull request to one change.
 
 ## Supporting Huge Menace
 

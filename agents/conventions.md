@@ -106,7 +106,7 @@ Run `format.py` and basedpyright over any file you touch before handing work bac
 
 - `.editorconfig`, `.gitattributes`, `.gitignore` and `.vscode/settings.json`, which also links rust-analyzer to each crate in `ext.toml`, since it doesn't look for one as deep as `modules/native`;
 - `LICENSE` (filled in from the project's name and tagline), `gpl-3.0.txt` and `.github/`: funding, issue and PR templates, `CODEOWNERS`, the Dependabot config, and the contributing guide, security policy and code of conduct. A closed-source repository sets `proprietary = true` in `ext.toml`, which swaps `LICENSE` for an all-rights-reserved one and leaves out `gpl-3.0.txt` and those last three files;
-- `.github/workflows/ci.yml` and `.github/workflows/pr_title.yml`, which call the shared workflows in `ext_tooling`;
+- `.github/workflows/ci.yml`, which calls the shared workflow in `ext_tooling`;
 - for each crate in `ext.toml`: `rustfmt.toml`, `clippy.toml` and the `[profile.release]` table of `Cargo.toml`;
 - if `ext.toml` lists a crate, `rust-toolchain.toml` at the root, which pins the Rust release that every machine and CI use.
 
@@ -427,7 +427,6 @@ If a user would notice the change, it isn't `chore`.
 - Every push to `main` and every pull request runs `check.py` on Linux, building only the Linux native module. A newer push to a pull request cancels the run for its older commit.
 - Each native module is loaded on the runner that built it, and its `version()` is called, so a binary that does not link or initialize is never published. The `macos-x64` binary is cross-compiled on an Apple Silicon runner, whose Python cannot load it, so it is only built.
 - The checks run with a read-only token. The release is published by a separate job that checks out nothing and runs no code from the repository or its packages.
-- Opening or editing a pull request checks that its title is a conventional commit, since the title becomes the commit message when it is squash merged.
 - Pushing a `vX.Y.Z` tag builds every platform in `ext.toml`, runs the checks, packages and validates the zips, and publishes the GitHub release with that version's changelog section as its notes. Each zip with a native module holds `THIRD_PARTY_LICENSES.txt`, the licenses of the crates linked into its binary, which cargo-about writes. A crate under a license that `configs/rust/about.toml` does not accept stops the package. A stable extension release is packaged with `--formal-release`, which marks it in `METADATA` so its usage stats go to the production service. Every other build sends them to staging. The release also carries `allowlist.json`, then triggers the extension repository's rebuild and the usage stats service's deploy. A theme has no `METADATA` and registers nothing, so its release only triggers the extension repository's rebuild.
 - A prerelease is started by hand: run the CI workflow with a version and a rev number. It publishes `vX.Y.Z-revN` as a GitHub prerelease, never to the extension repository. An extension's prerelease also carries `allowlist.json`, and triggers the usage stats service's staging deploy.
 - Every action a workflow uses is pinned to a full commit SHA, with its version in a comment, because a tag can be moved to other code. Pin a release that is at least 7 days old.

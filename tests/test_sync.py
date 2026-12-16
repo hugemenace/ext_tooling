@@ -22,7 +22,8 @@ import pytest
 from pathlib import Path
 from lib.project import TOOLING_DIRECTORY, ProjectError, load_project
 from sync import (
-    WORKFLOWS, RUST_TOOLCHAIN, VSCODE_SETTINGS, Target, render, targets, is_stale, write_text, with_release_profile,
+    RETIRED, WORKFLOWS, RUST_TOOLCHAIN, VSCODE_SETTINGS, Target, render, targets, retired, is_stale, write_text,
+    with_release_profile,
 )
 
 
@@ -249,8 +250,20 @@ def test_the_workflows_are_synced_everywhere_but_the_tooling(tmp_path: Path) -> 
         tmp_path / ".github" / "workflows" / name for name in synced
     ]
     assert "uses: hugemenace/ext_tooling/.github/workflows/ci.yml@v1" in synced["ci.yml"]
-    assert "uses: hugemenace/ext_tooling/.github/workflows/pr_title.yml@v1" in synced["pr_title.yml"]
     assert not workflows(TOOLING_DIRECTORY)
+
+
+def test_retired_files_are_found_only_where_a_repository_still_has_them(tmp_path: Path) -> None:
+    root = make_project(tmp_path)
+
+    assert not retired(load_project(root))
+
+    for path in RETIRED:
+        write_text(root / path, "name: Old\n")
+
+    assert retired(load_project(root)) == [root / path for path in RETIRED]
+    assert not set(RETIRED) & set(WORKFLOWS)
+    assert not retired(load_project(TOOLING_DIRECTORY))
 
 
 def test_seeded_files_are_only_stale_when_missing(tmp_path: Path) -> None:

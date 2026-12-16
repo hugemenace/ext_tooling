@@ -78,15 +78,6 @@ def message_problem(message: str) -> str | None:
     return None
 
 
-# A pull request is squash merged with its title as the commit message, so
-# a title gets none of the exceptions for the messages git writes itself.
-def title_problem(title: str) -> str | None:
-    if parse_subject(title.strip()) is None:
-        return NOT_CONVENTIONAL
-
-    return None
-
-
 def latest_stable_tag(root: Path) -> str | None:
     head = subprocess.run(["git", "rev-parse", "--verify", "--quiet", "HEAD"], cwd=root, capture_output=True)
 
