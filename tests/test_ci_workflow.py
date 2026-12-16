@@ -63,6 +63,35 @@ def test_only_the_dispatch_job_can_write_to_other_repositories() -> None:
     assert writers == dispatchers == {"dispatch"}
 
 
+# Every job but the dispatch job runs code from the repository or its packages, and any process in a job can read the
+# job's secrets from memory. So the key of the app that can write to other repositories is only used by that job.
+def test_only_the_dispatch_job_uses_the_app_that_can_write() -> None:
+    workflow = WORKFLOW.read_text("utf-8")
+    users = {name for name, body in jobs(workflow).items() if "HM_APP_" in body}
+    header = workflow.split("\njobs:\n", 1)[0].split("\nenv:\n", 1)[1]
+
+    assert users == {"dispatch"}
+    assert "HM_APP_" not in header
+
+
+# GitHub counts a skipped job as a passed required check, so the
+# check job must run and fail when a build fails, never be skipped.
+def test_the_check_job_fails_rather_than_skips_when_a_build_fails() -> None:
+    verify = jobs(WORKFLOW.read_text("utf-8"))["verify"]
+
+    assert "needs.build.result" not in verify.split("steps:", 1)[0]
+    assert "if: needs.plan.result != 'success' || needs.build.result == 'failure'" in verify
+
+
+# The plan job defines the token step, and the build and verify jobs repeat it by its anchor.
+def test_the_checkouts_use_only_the_read_only_app() -> None:
+    workflow_jobs = jobs(WORKFLOW.read_text("utf-8"))
+    token_step = workflow_jobs["plan"].split("- &app-token\n", 1)[1].split("\n\n", 1)[0]
+
+    assert "secrets.HM_READ_APP_PRIVATE_KEY" in token_step
+    assert all("- *app-token\n" in workflow_jobs[name] for name in ("build", "verify"))
+
+
 def test_the_dispatch_job_runs_no_repository_code() -> None:
     dispatch = jobs(WORKFLOW.read_text("utf-8"))["dispatch"]
 

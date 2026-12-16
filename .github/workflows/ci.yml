@@ -14,11 +14,16 @@ on:
         description: A prerelease's number.
         type: string
         default: ""
-    # Pull requests from forks get no secrets, so both are optional.
+    # Pull requests from forks get no secrets, and only a repository with a
+    # private submodule needs the read-only app, so all four are optional.
     secrets:
       HM_APP_ID:
         required: false
       HM_APP_PRIVATE_KEY:
+        required: false
+      HM_READ_APP_ID:
+        required: false
+      HM_READ_APP_PRIVATE_KEY:
         required: false
   push:
     branches: [main]
@@ -33,9 +38,9 @@ defaults:
     shell: bash
 
 env:
-  # The organization app reads the private submodules, and triggers the extension repository's build and the usage stats
-  # service's deploy. Pull requests from forks do not receive secrets, so they check out with the workflow's own token.
-  APP_ID: ${{ secrets.HM_APP_ID }}
+  # The read-only app checks out a private submodule. Every other checkout, and every pull request from a fork,
+  # uses the workflow's own token. The app that can write to other repositories is only used by the dispatch job.
+  READ_APP_ID: ${{ secrets.HM_READ_APP_ID }}
   EXTENSION_REPOSITORY: ext_repository
   TELEMETRY_REPOSITORY: ext_telemetry
 
@@ -57,13 +62,13 @@ jobs:
       slangc: ${{ steps.plan.outputs.slangc }}
     steps:
       - &app-token
-        name: Create the app token
+        name: Create the read-only app token
         id: app-token
-        if: env.APP_ID != ''
+        if: env.READ_APP_ID != ''
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          client-id: ${{ env.APP_ID }}
-          private-key: ${{ secrets.HM_APP_PRIVATE_KEY }}
+          client-id: ${{ env.READ_APP_ID }}
+          private-key: ${{ secrets.HM_READ_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           permission-contents: read
 
@@ -110,13 +115,8 @@ jobs:
             publish=
           fi
 
-          # Checks only need the Linux build. macOS and Windows minutes cost more,
-          # so those builds only run for a release.
-          if [ -n "$publish" ]; then
-            matrix=$(python "$tooling/build_native.py" --matrix)
-          else
-            matrix=$(python "$tooling/build_native.py" --matrix --platform linux-x64)
-          fi
+          # Every run builds every platform, so a change that only breaks one platform fails its own pull request.
+          matrix=$(python "$tooling/build_native.py" --matrix)
 
           {
             echo "tooling=$tooling"
@@ -137,7 +137,7 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: ${{ matrix.runner }}
-    # GitHub only stops a hung job after six hours, and macOS minutes are billed at ten times the Linux rate.
+    # GitHub only stops a hung job after six hours.
     timeout-minutes: 30
     env:
       TOOLING: ${{ needs.plan.outputs.tooling }}
@@ -189,7 +189,9 @@ jobs:
   verify:
     name: ${{ needs.plan.outputs.publish && 'Check and package' || 'Check' }}
     needs: [plan, build]
-    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.build.result != 'failure' }}
+    # A branch ruleset requires this job, and GitHub counts a skipped job as passed. So
+    # this job runs whenever the plan job ran, and fails if the plan or a build failed.
+    if: ${{ !cancelled() && needs.plan.result != 'skipped' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -198,6 +200,12 @@ jobs:
       VERSION: ${{ inputs.version }}
       REV: ${{ inputs.rev }}
     steps:
+      - name: Stop if the plan or a build failed
+        if: needs.plan.result != 'success' || needs.build.result == 'failure'
+        run: |
+          echo "::error::The plan or a native module build failed"
+          exit 1
+
       - *app-token
       - *checkout
       - *python
@@ -341,6 +349,7 @@ jobs:
     timeout-minutes: 5
     permissions: {}
     env:
+      APP_ID: ${{ secrets.HM_APP_ID }}
       PUBLISH: ${{ needs.plan.outputs.publish }}
       TAG: ${{ needs.publish.outputs.tag }}
     steps:

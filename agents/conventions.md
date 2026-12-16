@@ -424,7 +424,7 @@ If a user would notice the change, it isn't `chore`.
 
 **CI:**
 
-- Every push to `main` and every pull request runs `check.py` on Linux, building only the Linux native module. A newer push to a pull request cancels the run for its older commit.
+- Every push to `main` and every pull request builds the native module for every platform in `ext.toml`, and runs `check.py` on Linux. A newer push to a pull request cancels the run for its older commit.
 - Each native module is loaded on the runner that built it, and its `version()` is called, so a binary that does not link or initialize is never published. The `macos-x64` binary is cross-compiled on an Apple Silicon runner, whose Python cannot load it, so it is only built.
 - The checks run with a read-only token. The release is published by a separate job that checks out nothing and runs no code from the repository or its packages.
 - Pushing a `vX.Y.Z` tag builds every platform in `ext.toml`, runs the checks, packages and validates the zips, and publishes the GitHub release with that version's changelog section as its notes. Each zip with a native module holds `THIRD_PARTY_LICENSES.txt`, the licenses of the crates linked into its binary, which cargo-about writes. A crate under a license that `configs/rust/about.toml` does not accept stops the package. A stable extension release is packaged with `--formal-release`, which marks it in `METADATA` so its usage stats go to the production service. Every other build sends them to staging. The release also carries `allowlist.json`, then triggers the extension repository's rebuild and the usage stats service's deploy. A theme has no `METADATA` and registers nothing, so its release only triggers the extension repository's rebuild.

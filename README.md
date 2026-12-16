@@ -77,11 +77,16 @@ Each script's `--help` lists the rest of its options. The smoke test, packaging 
 
 `sync.py` writes `.github/workflows/ci.yml`, which calls this repository's shared workflow at the `v1` tag:
 
-- every push to `main` and every pull request runs `check.py` on Linux;
+- every push to `main` and every pull request builds the native modules for every platform, and runs `check.py` on Linux;
 - pushing a `vX.Y.Z` tag builds every platform, runs the checks, packages and validates the zips, and publishes a GitHub release with that version's changelog section as its notes;
-- running the workflow by hand with a version and a rev number publishes a `vX.Y.Z-revN` prerelease;
+- running the workflow by hand with a version and a rev number publishes a `vX.Y.Z-revN` prerelease.
 
-CI reads two repository secrets, `HM_APP_ID` and `HM_APP_PRIVATE_KEY`, the ID and private key of a GitHub App with access to the repositories. It uses them to check out private submodules and, after a stable release, to tell the extension repository to rebuild. Pull requests from forks get no secrets and use the workflow's own token.
+CI checks out with the workflow's own token, which can read every public submodule. It also reads two pairs of optional repository secrets, each the ID and private key of a GitHub App:
+
+- `HM_READ_APP_ID` and `HM_READ_APP_PRIVATE_KEY`, an app that can only read, for a repository with a private submodule. It checks out the repository and its submodules.
+- `HM_APP_ID` and `HM_APP_PRIVATE_KEY`, an app that can write to the extension repository and the usage stats service. Only the job that runs after a release uses it, to tell them to rebuild. That job checks out nothing and runs no code from the repository.
+
+Pull requests from forks get no secrets.
 
 ### Updating
 
