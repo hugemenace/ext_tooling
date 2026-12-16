@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.34.0 — 2026-12-16
+
+### Features
+
+- Drop the pull request title check, and remove its workflow from each repository when synced
+
 ## 1.33.0 — 2026-11-28
 
 ### Features
