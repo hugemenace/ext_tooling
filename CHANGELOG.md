@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.35.1 — 2026-12-16
+
+### Bug Fixes
+
+- Keep the spelling of a GitHub Actions job's 'cancelled' result
+- Fail the check job with a clear error when a native module build is canceled
+
 ## 1.35.0 — 2026-12-16
 
 ### Features
