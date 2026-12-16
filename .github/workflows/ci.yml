@@ -189,8 +189,8 @@ jobs:
   verify:
     name: ${{ needs.plan.outputs.publish && 'Check and package' || 'Check' }}
     needs: [plan, build]
-    # A branch ruleset requires this job, and GitHub counts a skipped job as passed. So
-    # this job runs whenever the plan job ran, and fails if the plan or a build failed.
+    # A branch ruleset requires this job, and GitHub counts a skipped job as passed. So this job runs
+    # whenever the plan job ran, and fails if the plan failed or a build failed or was canceled.
     if: ${{ !cancelled() && needs.plan.result != 'skipped' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -200,10 +200,12 @@ jobs:
       VERSION: ${{ inputs.version }}
       REV: ${{ inputs.rev }}
     steps:
-      - name: Stop if the plan or a build failed
-        if: needs.plan.result != 'success' || needs.build.result == 'failure'
+      # GitHub cancels a build when no runner takes it in time. Otherwise, the checks
+      # would run without that build's native modules and fail with a misleading error.
+      - name: Stop if the plan or a build did not finish
+        if: needs.plan.result != 'success' || needs.build.result == 'failure' || needs.build.result == 'cancelled'
         run: |
-          echo "::error::The plan or a native module build failed"
+          echo "::error::The plan or a native module build failed or was canceled"
           exit 1
 
       - *app-token

@@ -76,11 +76,11 @@ def test_only_the_dispatch_job_uses_the_app_that_can_write() -> None:
 
 # GitHub counts a skipped job as a passed required check, so the
 # check job must run and fail when a build fails, never be skipped.
-def test_the_check_job_fails_rather_than_skips_when_a_build_fails() -> None:
+def test_the_check_job_fails_rather_than_skips_when_a_build_fails_or_is_canceled() -> None:
     verify = jobs(WORKFLOW.read_text("utf-8"))["verify"]
 
     assert "needs.build.result" not in verify.split("steps:", 1)[0]
-    assert "if: needs.plan.result != 'success' || needs.build.result == 'failure'" in verify
+    assert "needs.build.result == 'failure' || needs.build.result == 'cancelled'" in verify
 
 
 # The plan job defines the token step, and the build and verify jobs repeat it by its anchor.
