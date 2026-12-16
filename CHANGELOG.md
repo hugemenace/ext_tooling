@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.35.0 — 2026-12-16
+
+### Features
+
+- Check out private submodules with a read-only app, and build every platform on every push
+
 ## 1.34.0 — 2026-12-16
 
 ### Features
